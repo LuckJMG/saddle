@@ -23,5 +23,5 @@
 
 ## Session file lifecycle
 - Introduced: JVM shutdown hooks run on SIGTERM and normal exit, not on SIGKILL. A stale `session.json` makes the CLI dial a dead port.
-- Demonstrated understanding: User chose to keep the `SessionFile` shutdown hook (commit `3be9529`) and to add a concise CLI message for a refused connection, with the `connection_error` code and exit code `3` unchanged. User rejected `client.quit` as the fix for this problem.
+- Demonstrated understanding: User chose to keep the `SessionFile` shutdown hook (commit `3be9529`) and to add a concise CLI message for a refused connection, with the `connection_error` code and exit code `3` unchanged. User rejected `client.quit` as the fix for this problem, then approved `client.quit` as a separate clean shutdown tool: it replies `{"stopping": true}`, calls `Minecraft.stop()` after 500 ms, and the agent confirms by polling `saddle --client status` until `session_not_found` (option A, chosen to keep the CLI free of per-tool special cases).
 - Needs reinforcement: None recorded yet.

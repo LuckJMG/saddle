@@ -38,6 +38,7 @@ public final class StandardTools {
     public static final String CLIENT_KEY = "client.key";
     public static final String CLIENT_SCREEN_STATE = "client.screen_state";
     public static final String CLIENT_SCREEN_ACTION = "client.screen_action";
+    public static final String CLIENT_QUIT = "client.quit";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";

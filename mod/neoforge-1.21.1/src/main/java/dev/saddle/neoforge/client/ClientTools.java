@@ -22,8 +22,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -36,12 +39,14 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Registers client-side Saddle tools (status, connect, disconnect, screenshot,
- * keybinds, key input, and client-only screen inspection/interaction).
+ * keybinds, key input, client-only screen inspection/interaction, and quit).
  */
 final class ClientTools {
     private static final int DEFAULT_MC_PORT = 25565;
     private static final int MIN_HOLD_TICKS = 1;
     private static final int MAX_HOLD_TICKS = 200;
+    // The bridge closes with httpServer.stop(0) during shutdown, so the reply must leave first.
+    private static final long QUIT_DELAY_MS = 500;
     private static final DateTimeFormatter FILE_STAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC);
 
@@ -60,6 +65,7 @@ final class ClientTools {
         registry.register(new KeyTool(runner, keyHoldTracker));
         registry.register(new ScreenStateTool(runner));
         registry.register(new ScreenActionTool(runner));
+        registry.register(new QuitTool());
     }
 
     /**
@@ -235,6 +241,28 @@ final class ClientTools {
                 result.addProperty("disconnected", wasConnected);
                 return result;
             });
+        }
+    }
+
+    private static final class QuitTool implements SaddleTool {
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_QUIT;
+        }
+
+        @Override
+        public String description() {
+            return "Closes the Minecraft client like Quit Game after replying; poll client status until session_not_found to confirm";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) {
+            Minecraft client = Minecraft.getInstance();
+            CompletableFuture.delayedExecutor(QUIT_DELAY_MS, TimeUnit.MILLISECONDS)
+                .execute(() -> client.execute(client::stop));
+            JsonObject result = new JsonObject();
+            result.addProperty("stopping", true);
+            return result;
         }
     }
 
