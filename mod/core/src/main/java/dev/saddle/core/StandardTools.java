@@ -44,6 +44,7 @@ public final class StandardTools {
     public static final String CLIENT_LOGS = "client.logs";
     public static final String CLIENT_WAIT_TICKS = "client.wait_ticks";
     public static final String CLIENT_LOOK = "client.look";
+    public static final String CLIENT_RELOAD_RESOURCES = "client.reload_resources";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";

@@ -25,7 +25,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -76,6 +78,7 @@ final class ClientTools {
         registry.register(new LookTool(runner));
         registry.register(new ScreenStateTool(runner));
         registry.register(new ScreenActionTool(runner));
+        registry.register(new ReloadResourcesTool(runner));
         registry.register(new QuitTool());
         registry.register(new LogsTool(StandardTools.CLIENT_LOGS, LogCapture.install()));
     }
@@ -720,6 +723,59 @@ final class ClientTools {
         }
         target.addProperty("type", "miss");
         return target;
+    }
+
+    private static final class ReloadResourcesTool implements SaddleTool {
+        private static final int DEFAULT_TIMEOUT_MS = 15_000;
+        private static final int MIN_TIMEOUT_MS = 1_000;
+        private static final int MAX_TIMEOUT_MS = 30_000;
+
+        private final ClientThreadRunner runner;
+
+        private ReloadResourcesTool(ClientThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_RELOAD_RESOURCES;
+        }
+
+        @Override
+        public String description() {
+            return "Reloads client resource packs (models, textures, languages) and waits for completion (args: optional timeoutMs 1000..30000)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            int timeoutMs = ToolArgs.parseBoundedInt(args, "timeoutMs", DEFAULT_TIMEOUT_MS, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
+            long startNanos = System.nanoTime();
+            CompletableFuture<Void> reloadFuture = runner.run(Minecraft::reloadResourcePacks);
+
+            try {
+                reloadFuture.get(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException e) {
+                throw new ToolException(
+                    StandardTools.ERR_WAIT_TIMEOUT,
+                    "Resource reload did not finish within " + timeoutMs + "ms"
+                );
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ToolException("interrupted", "Resource reload wait interrupted");
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                throw new ToolException(
+                    "reload_failed",
+                    "Resource reload failed: " + (cause != null ? cause.getMessage() : e.getMessage())
+                );
+            }
+
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+            JsonObject result = new JsonObject();
+            result.addProperty("reloaded", true);
+            result.addProperty("elapsedMs", elapsedMs);
+            return result;
+        }
     }
 
     private static KeyMapping findKeyMapping(KeyMapping[] mappings, String name) throws ToolException {
