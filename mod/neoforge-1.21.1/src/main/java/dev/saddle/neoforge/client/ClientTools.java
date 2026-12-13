@@ -5,6 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.saddle.core.LogCapture;
+import dev.saddle.core.LogsTool;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.StandardTools;
 import dev.saddle.core.ToolArgs;
@@ -39,7 +41,7 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Registers client-side Saddle tools (status, connect, disconnect, screenshot,
- * keybinds, key input, client-only screen inspection/interaction, and quit).
+ * keybinds, key input, client-only screen inspection/interaction, quit, and captured logs).
  */
 final class ClientTools {
     private static final int DEFAULT_MC_PORT = 25565;
@@ -66,6 +68,7 @@ final class ClientTools {
         registry.register(new ScreenStateTool(runner));
         registry.register(new ScreenActionTool(runner));
         registry.register(new QuitTool());
+        registry.register(new LogsTool(StandardTools.CLIENT_LOGS, LogCapture.install()));
     }
 
     /**

@@ -12,6 +12,7 @@ import (
 var expectedStandardTools = []string{
 	"server.status",
 	"server.command",
+	"server.logs",
 	"player.spawn",
 	"player.list",
 	"player.state",
@@ -32,7 +33,7 @@ var expectedStandardTools = []string{
 }
 
 // TestAdapterContract verifies that any running Saddle server adapter (NeoForge, Fabric, etc.)
-// implements all 18 canonical tools with consistent JSON responses and error codes.
+// implements all 20 canonical tools with consistent JSON responses and error codes.
 // Set SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json to run against a live server.
 func TestAdapterContract(t *testing.T) {
 	sessionPath := strings.TrimSpace(os.Getenv("SADDLE_CONTRACT_SESSION"))
@@ -81,7 +82,7 @@ func TestAdapterContract(t *testing.T) {
 		}
 	}
 
-	// 1. Bridge status and full 18-tool catalog.
+	// 1. Bridge status and full 20-tool catalog.
 	code, statusPayload := runCLI("status")
 	if code != ExitOK || statusPayload["ok"] != true || statusPayload["status"] != "ready" {
 		t.Fatalf("status contract failed: exit=%d payload=%v", code, statusPayload)
@@ -124,6 +125,25 @@ func TestAdapterContract(t *testing.T) {
 	if outArr, ok := cmdRes["output"].([]any); !ok || len(outArr) == 0 {
 		t.Fatalf("expected non-empty output from server.command, got %v", cmdRes)
 	}
+
+	// server.logs cursor contract: a read at lastSeq returns only newer entries.
+	logsRes := callOK("server.logs", "")
+	for _, field := range []string{"lastSeq", "dropped", "more", "entries"} {
+		if _, exists := logsRes[field]; !exists {
+			t.Fatalf("server.logs missing field %q: %v", field, logsRes)
+		}
+	}
+	cursor := logsRes["lastSeq"].(float64)
+	nextLogs := callOK("server.logs", fmt.Sprintf(`{"sinceSeq":%d}`, int64(cursor)))
+	for _, item := range nextLogs["entries"].([]any) {
+		if seq := item.(map[string]any)["seq"].(float64); seq <= cursor {
+			t.Fatalf("server.logs returned seq %v at or before cursor %v", seq, cursor)
+		}
+	}
+	if nextLogs["lastSeq"].(float64) < cursor {
+		t.Fatalf("server.logs moved the cursor backwards: %v < %v", nextLogs["lastSeq"], cursor)
+	}
+	callExpectErr("server.logs", `{"limit":0}`, "invalid_args")
 
 	// 3. player.spawn, duplicate rejection, and automatic cleanup.
 	const botA = "ContractA"

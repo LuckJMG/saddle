@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mirrors Minecraft's root level (INFO); the Log4j default (ERROR) would hide WARN from LogCapture. -->
+<Configuration status="WARN">
+    <Loggers>
+        <Root level="info"/>
+    </Loggers>
+</Configuration>

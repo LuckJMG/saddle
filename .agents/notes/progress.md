@@ -29,7 +29,5 @@
 ## Saddle scope for the modding loop
 - Introduced: Gaps around the interaction tools: mod errors only in `latest.log`, polling-only waits, no client camera control, mod-specific state, process lifecycle, and NeoForge GameTests.
 - Demonstrated understanding: User agreed that Saddle covers mod errors (1), waits (2), and client camera (3), covers lifecycle (5) only as readiness waits without launching Gradle, and leaves mod-specific state (4) to `SaddleExtension` and regression suites (6) to NeoForge GameTests. User chose to start with mod errors.
+- Mod errors design: user agreed on WARN+ capture with a Log4j appender, a cursor (`sinceSeq`/`lastSeq`), a `logger` prefix filter, and a bounded buffer with a `dropped` count, in both bridges. User reasoned that Log4j 2 ships with every Minecraft version and loader, so `LogCapture` lives in `mod/core` with Log4j as `compileOnly`, instead of the agent's proposal to keep the appender in the adapter. Implemented as `server.logs` and `client.logs`.
 - Needs reinforcement: None recorded yet.
-
-## Pending decision
-- Build checkpoint: how Saddle captures and returns mod errors and warnings. Waiting for the user's approach.

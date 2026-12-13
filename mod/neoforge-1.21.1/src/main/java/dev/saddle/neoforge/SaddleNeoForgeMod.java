@@ -4,6 +4,9 @@ import dev.saddle.core.BridgeActivation;
 import dev.saddle.core.BridgeServer;
 import dev.saddle.core.ExtensionContext;
 import dev.saddle.core.ExtensionLoadReport;
+import dev.saddle.core.LogCapture;
+import dev.saddle.core.LogsTool;
+import dev.saddle.core.StandardTools;
 import dev.saddle.core.ToolRegistry;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -24,6 +27,10 @@ public final class SaddleNeoForgeMod {
     private SimulatedPlayerManager playerManager;
 
     public SaddleNeoForgeMod() {
+        if (BridgeActivation.isEnabled()) {
+            // Install at mod construction so warnings from resource and data loading are captured too.
+            LogCapture.install();
+        }
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
@@ -41,6 +48,7 @@ public final class SaddleNeoForgeMod {
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
         registry.register(new ServerCommandTool(runner));
+        registry.register(new LogsTool(StandardTools.SERVER_LOGS, LogCapture.install()));
         PlayerTools.registerAll(registry, runner, manager);
         WorldActionTools.registerAll(registry, runner, manager);
         InventoryCombatTools.registerAll(registry, runner, manager);

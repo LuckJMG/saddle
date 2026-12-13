@@ -15,9 +15,12 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     api("com.google.code.gson:gson:2.10.1")
+    // Minecraft provides Log4j 2 at runtime; 2.17.0 keeps the API inside what Minecraft 1.18+ ships.
+    compileOnly("org.apache.logging.log4j:log4j-core:2.17.0")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.apache.logging.log4j:log4j-core:2.17.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

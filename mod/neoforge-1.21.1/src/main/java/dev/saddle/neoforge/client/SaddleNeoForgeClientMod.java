@@ -4,6 +4,7 @@ import dev.saddle.core.BridgeActivation;
 import dev.saddle.core.BridgeServer;
 import dev.saddle.core.ExtensionContext;
 import dev.saddle.core.ExtensionLoadReport;
+import dev.saddle.core.LogCapture;
 import dev.saddle.core.ToolRegistry;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -30,6 +31,10 @@ public final class SaddleNeoForgeClientMod {
     private ClientTools.KeyHoldTracker keyHoldTracker;
 
     public SaddleNeoForgeClientMod(IEventBus modEventBus) {
+        if (BridgeActivation.isEnabled()) {
+            // Install at mod construction so warnings from resource and data loading are captured too.
+            LogCapture.install();
+        }
         modEventBus.addListener(this::onClientSetup);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onGameShuttingDown);

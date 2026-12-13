@@ -8,6 +8,7 @@ public final class StandardTools {
 
     public static final String SERVER_STATUS = "server.status";
     public static final String SERVER_COMMAND = "server.command";
+    public static final String SERVER_LOGS = "server.logs";
 
     public static final String PLAYER_SPAWN = "player.spawn";
     public static final String PLAYER_LIST = "player.list";
@@ -39,6 +40,7 @@ public final class StandardTools {
     public static final String CLIENT_SCREEN_STATE = "client.screen_state";
     public static final String CLIENT_SCREEN_ACTION = "client.screen_action";
     public static final String CLIENT_QUIT = "client.quit";
+    public static final String CLIENT_LOGS = "client.logs";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";
