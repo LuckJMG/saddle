@@ -7,29 +7,27 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 - Let an agent interact with Minecraft by simulating one or multiple concurrent players to test mod behavior during development and test modpacks.
 - Cover normal player actions that server commands cannot perform, such as using items, placing and interacting with blocks, and attacking or killing entities.
 - Allow inspecting server and world state (such as entity distribution per player and mob caps) in addition to player actions.
-- Support easy extension so other developers can add tools for their own mods and custom interactions.
+- Support easy extension so other developers and their agents can add tools for their own mods or for third-party mods in a modpack (without modifying Saddle or the third-party mods).
 - Optimize the tool interface and ergonomics specifically for agent use.
 - Keep execution efficient and secure.
 
 ## Components
-- `cli/` (`saddle-cli`) [chosen; monorepo path agent-proposed]: Go CLI with zero external dependencies for core IPC/JSON, structured JSON output, and dynamic tool discovery.
-- `mod/core` (`saddle-core`) [chosen; monorepo path agent-proposed]: loader-agnostic and version-agnostic pure-Java core (protocol, security guards, tool registry, extension contracts).
-- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [chosen; monorepo path agent-proposed]: first Minecraft adapter implementing server-side fake players, server inspection, and optional client-side control for Minecraft 1.21.1 on NeoForge.
+- `cli/` (`saddle-cli`) [chosen; not implemented yet]: Go CLI with zero external dependencies for core IPC/JSON, structured JSON output, and dynamic tool discovery (`saddle tools`, `saddle call`).
+- `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, and `BridgeServer`.
+- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [chosen; not implemented yet]: first Minecraft adapter implementing server-side fake players, server inspection, and optional client-side control for Minecraft 1.21.1 on NeoForge.
 
 ## Main Flow
-Agent -> Saddle Go CLI [chosen] -> local secure channel [?] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
+Agent -> Saddle Go CLI [chosen] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on server side in `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
 
 ## Data and Trust Boundaries
-- Local-only transport [chosen]: bind only to `127.0.0.1` or a user-scoped local socket; no remote network exposure.
-- Per-session authentication [chosen]: require a random per-session token stored in a user-private file or environment variable.
-- Disabled by default [chosen]: require an explicit startup flag (opt-in) so Saddle never activates accidentally on production servers.
-- Tool allowlist [chosen]: allow only explicitly registered and validated tools; no arbitrary OS command execution from the mod.
+- Local-only transport [implemented in `mod/core`]: `BridgeServer` binds strictly to `127.0.0.1` and rejects non-localhost `Host` headers (`403`) to prevent DNS rebinding.
+- Per-session authentication [implemented in `mod/core`]: 256-bit `SecureRandom` Bearer token checked in constant time (`MessageDigest.isEqual`) and stored in `session.json` with `0600` permissions, deleted on close.
+- Disabled by default [implemented in `mod/core`]: `BridgeActivation` requires `-Dsaddle.enabled=true` or `SADDLE_ENABLED=true`.
+- Tool allowlist [implemented in `mod/core`]: `ToolRegistry` enforces lowercase namespaced tool IDs and rejects unregistered tool calls (`404`); unexpected runtime exceptions return `500` without leaking internal details.
 
 ## Build and Deployment
-Not configured yet. Planned toolchains: Go (`cli/`) and Gradle (`mod/`).
+- `mod/` uses Gradle 9.1.0 Wrapper (`mod/gradlew`) with Foojay toolchain resolver targeting Java 21.
+- Verified test command: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing).
 
 ## Unknowns
-- Extension API design for third-party mod developers.
-- Local transport choice (loopback TCP `127.0.0.1` vs Unix domain socket / named pipe).
-- Wire protocol schema and error format.
-- First vertical slice scope and build/test setup.
+- Exact NeoForge 1.21.1 ModDevGradle plugin configuration and fake-player implementation details (for the NeoForge adapter slice).

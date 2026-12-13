@@ -1,0 +1,68 @@
+package dev.saddle.core;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Objects;
+
+/**
+ * Writes local bridge connection metadata (host, port, token) with owner-only
+ * permissions on POSIX systems and removes the file when closed.
+ */
+public final class SessionFile implements AutoCloseable {
+    private static final Gson GSON = new Gson();
+    private final Path path;
+
+    private SessionFile(Path path) {
+        this.path = path;
+    }
+
+    public static SessionFile create(Path path, String host, int port, String token) throws IOException {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(token, "token");
+
+        Path parent = path.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        // Create with 0600 before writing so no other local user can read the token.
+        Files.deleteIfExists(path);
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            Files.createFile(
+                path,
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+            );
+        } else {
+            Files.createFile(path);
+        }
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("host", host);
+        payload.addProperty("port", port);
+        payload.addProperty("token", token);
+        Files.writeString(
+            path,
+            GSON.toJson(payload) + "\n",
+            StandardCharsets.UTF_8,
+            StandardOpenOption.TRUNCATE_EXISTING
+        );
+        return new SessionFile(path);
+    }
+
+    public Path path() {
+        return path;
+    }
+
+    @Override
+    public void close() throws IOException {
+        Files.deleteIfExists(path);
+    }
+}

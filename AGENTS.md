@@ -2,9 +2,13 @@
 
 Saddle is an agent-first harness and toolset for Minecraft mod development. The toolset lets an agent interact with Minecraft as a simulated player to test mod behavior. Other developers can extend the toolset for their own mods and interactions. Efficiency and security are core principles of the project.
 
-## Project state
+## Repository layout
 
-The repository is in initial design. Do not assume a programming language, mod loader, Minecraft version, or build tool until the project defines them.
+- `mod/core`: pure-Java core module (Java 21) with the `SaddleTool` and `SaddleExtension` APIs, `ToolRegistry` allowlist, opt-in `BridgeActivation` guard, `SessionFile`, and loopback HTTP+JSON `BridgeServer`.
+
+## Build and test commands
+
+- Run `mod/core` tests: `cd mod && ./gradlew :core:test`
 
 ## Working rules
 

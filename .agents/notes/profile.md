@@ -11,7 +11,7 @@ Focus scope: Not specified
 
 ## Experience
 Overall programming: Intermediate
-Stack familiarity: Not specified
+Stack familiarity: Java (Beginner)
 
 ## Goals
 Primary: Build a good product efficiently while understanding the system and owning the design.
