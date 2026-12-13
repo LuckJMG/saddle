@@ -111,3 +111,7 @@ Start with Saddle by building the CLI binary and running the test suites for the
 ## Contributing guidelines
 
 Contributions must stay small, scoped to a single logical change, and follow Conventional Commits. Before you commit a change, run `cd cli && go test ./...` and `cd mod && ./gradlew :core:test` to make sure that all tests pass.
+
+## Terms of use
+
+Saddle is licensed under the [MIT License](LICENSE).
