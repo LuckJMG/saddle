@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
  * Manages simulated ServerPlayer instances on the Minecraft server thread.
  * All methods must run on the server thread.
  */
-final class SimulatedPlayerManager {
+final class SimulatedPlayerManager implements SimulatedPlayerLookup {
     private record Entry(String name, ServerPlayer player, SimulatedPlayerConnection connection) {}
 
     private final Map<String, Entry> players = new LinkedHashMap<>();
@@ -130,9 +130,20 @@ final class SimulatedPlayerManager {
         return result;
     }
 
-    ServerPlayer requirePlayer(String name) throws ToolException {
+    @Override
+    public ServerPlayer requirePlayer(String name) throws ToolException {
         pruneDisconnected();
         return requireEntry(name).player();
+    }
+
+    @Override
+    public List<ServerPlayer> activePlayers() {
+        pruneDisconnected();
+        List<ServerPlayer> result = new ArrayList<>(players.size());
+        for (Entry entry : players.values()) {
+            result.add(entry.player());
+        }
+        return List.copyOf(result);
     }
 
     JsonObject messages(String name, long sinceSeq, int limit, boolean clear) throws ToolException {

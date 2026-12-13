@@ -10,8 +10,9 @@ public final class TestSaddleExtension implements SaddleExtension {
     }
 
     @Override
-    public void register(ToolRegistry registry) {
-        registry.register(new SaddleTool() {
+    public void register(ExtensionContext context) {
+        String tag = context.service(String.class).orElse("default");
+        context.registry().register(new SaddleTool() {
             @Override
             public String name() {
                 return "ext.echo";
@@ -24,7 +25,9 @@ public final class TestSaddleExtension implements SaddleExtension {
 
             @Override
             public JsonElement execute(JsonObject args) {
-                return args;
+                JsonObject copy = args != null ? args.deepCopy() : new JsonObject();
+                copy.addProperty("tag", tag);
+                return copy;
             }
         });
     }

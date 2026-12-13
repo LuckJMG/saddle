@@ -2,10 +2,11 @@ package dev.saddle.neoforge;
 
 import dev.saddle.core.BridgeActivation;
 import dev.saddle.core.BridgeServer;
+import dev.saddle.core.ExtensionContext;
+import dev.saddle.core.ExtensionLoadReport;
 import dev.saddle.core.ToolRegistry;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -44,18 +45,29 @@ public final class SaddleNeoForgeMod {
         WorldActionTools.registerAll(registry, runner, manager);
         InventoryCombatTools.registerAll(registry, runner, manager);
         ContainerTools.registerAll(registry, runner, manager);
-        List<String> loadedExtensions = registry.loadExtensions(SaddleNeoForgeMod.class.getClassLoader());
+        ExtensionContext extensionContext = ExtensionContext.builder(registry)
+            .service(ServerThreadRunner.class, runner)
+            .service(SimulatedPlayerLookup.class, manager)
+            .build();
+        ExtensionLoadReport extensionReport = registry.loadExtensions(
+            SaddleNeoForgeMod.class.getClassLoader(),
+            extensionContext
+        );
+        for (ExtensionLoadReport.Failure failure : extensionReport.failures()) {
+            LOGGER.error("Failed to load Saddle extension '{}'", failure.extensionId(), failure.error());
+        }
 
         Path sessionPath = server.getServerDirectory().resolve(".saddle").resolve("session.json");
         try {
             bridgeServer = BridgeServer.start(registry, 0, sessionPath);
             playerManager = manager;
             LOGGER.info(
-                "Saddle bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {})",
+                "Saddle bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {}, failedExtensions: {})",
                 bridgeServer.port(),
                 sessionPath.toAbsolutePath(),
                 registry.list().size(),
-                loadedExtensions.size()
+                extensionReport.loadedIds().size(),
+                extensionReport.failures().size()
             );
         } catch (IOException e) {
             LOGGER.error("Failed to start Saddle bridge", e);

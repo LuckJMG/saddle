@@ -7,5 +7,5 @@ package dev.saddle.core;
 public interface SaddleExtension {
     String id();
 
-    void register(ToolRegistry registry);
+    void register(ExtensionContext context);
 }

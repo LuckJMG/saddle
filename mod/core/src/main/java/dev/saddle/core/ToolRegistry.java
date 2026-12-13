@@ -3,10 +3,12 @@ package dev.saddle.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -38,14 +40,55 @@ public final class ToolRegistry {
         }
     }
 
-    public List<String> loadExtensions(ClassLoader classLoader) {
+    public ExtensionLoadReport loadExtensions(ClassLoader classLoader, ExtensionContext context) {
         Objects.requireNonNull(classLoader, "classLoader");
+        Objects.requireNonNull(context, "context");
         List<String> loadedIds = new ArrayList<>();
-        for (SaddleExtension extension : ServiceLoader.load(SaddleExtension.class, classLoader)) {
-            extension.register(this);
-            loadedIds.add(extension.id());
+        List<ExtensionLoadReport.Failure> failures = new ArrayList<>();
+
+        ServiceLoader<SaddleExtension> loader = ServiceLoader.load(SaddleExtension.class, classLoader);
+        Iterator<SaddleExtension> iterator = loader.iterator();
+        while (true) {
+            SaddleExtension extension;
+            try {
+                if (!iterator.hasNext()) {
+                    break;
+                }
+                extension = iterator.next();
+            } catch (ServiceConfigurationError error) {
+                failures.add(new ExtensionLoadReport.Failure("<service-loader>", error));
+                continue;
+            }
+            loadSingleExtension(extension, context, loadedIds, failures);
         }
-        return Collections.unmodifiableList(loadedIds);
+        return new ExtensionLoadReport(loadedIds, failures);
+    }
+
+    public ExtensionLoadReport loadExtensions(Iterable<SaddleExtension> extensions, ExtensionContext context) {
+        Objects.requireNonNull(extensions, "extensions");
+        Objects.requireNonNull(context, "context");
+        List<String> loadedIds = new ArrayList<>();
+        List<ExtensionLoadReport.Failure> failures = new ArrayList<>();
+        for (SaddleExtension extension : extensions) {
+            loadSingleExtension(extension, context, loadedIds, failures);
+        }
+        return new ExtensionLoadReport(loadedIds, failures);
+    }
+
+    private static void loadSingleExtension(
+        SaddleExtension extension,
+        ExtensionContext context,
+        List<String> loadedIds,
+        List<ExtensionLoadReport.Failure> failures
+    ) {
+        String id = "<unknown>";
+        try {
+            id = Objects.requireNonNull(extension.id(), "extension.id()");
+            extension.register(context);
+            loadedIds.add(id);
+        } catch (RuntimeException error) {
+            failures.add(new ExtensionLoadReport.Failure(id, error));
+        }
     }
 
     public Optional<SaddleTool> find(String name) {

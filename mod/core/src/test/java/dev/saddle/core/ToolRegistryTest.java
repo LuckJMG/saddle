@@ -32,11 +32,56 @@ final class ToolRegistryTest {
     }
 
     @Test
-    void loadsExtensionsThroughServiceLoader() {
+    void loadsExtensionsThroughServiceLoaderWithContextServices() throws ToolException {
         ToolRegistry registry = new ToolRegistry();
-        List<String> loaded = registry.loadExtensions(ToolRegistryTest.class.getClassLoader());
-        assertTrue(loaded.contains("test-extension"));
-        assertTrue(registry.find("ext.echo").isPresent());
+        ExtensionContext context = ExtensionContext.builder(registry)
+            .service(String.class, "injected-tag")
+            .build();
+
+        ExtensionLoadReport report = registry.loadExtensions(ToolRegistryTest.class.getClassLoader(), context);
+        assertTrue(report.loadedIds().contains("test-extension"));
+        assertTrue(report.failures().isEmpty());
+
+        SaddleTool tool = registry.find("ext.echo").orElseThrow();
+        JsonObject out = tool.execute(new JsonObject()).getAsJsonObject();
+        assertEquals("injected-tag", out.get("tag").getAsString());
+        assertThrows(IllegalStateException.class, () -> context.requireService(Integer.class));
+    }
+
+    @Test
+    void isolatesFailingExtensionSoHealthyExtensionsStillLoad() {
+        ToolRegistry registry = new ToolRegistry();
+        ExtensionContext context = ExtensionContext.builder(registry).build();
+
+        SaddleExtension broken = new SaddleExtension() {
+            @Override
+            public String id() {
+                return "broken-ext";
+            }
+
+            @Override
+            public void register(ExtensionContext ctx) {
+                throw new IllegalStateException("boom");
+            }
+        };
+
+        SaddleExtension healthy = new SaddleExtension() {
+            @Override
+            public String id() {
+                return "healthy-ext";
+            }
+
+            @Override
+            public void register(ExtensionContext ctx) {
+                ctx.registry().register(stubTool("healthy.ping"));
+            }
+        };
+
+        ExtensionLoadReport report = registry.loadExtensions(List.of(broken, healthy), context);
+        assertEquals(List.of("healthy-ext"), report.loadedIds());
+        assertEquals(1, report.failures().size());
+        assertEquals("broken-ext", report.failures().get(0).extensionId());
+        assertTrue(registry.find("healthy.ping").isPresent());
     }
 
     private static SaddleTool stubTool(String name) {
