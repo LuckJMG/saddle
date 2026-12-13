@@ -134,5 +134,14 @@ class ToolArgsTest {
         JsonObject badPort = new JsonObject();
         badPort.addProperty("port", 70000);
         assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parsePort(badPort, "port", 25565)).code());
+
+        assertEquals("click", ToolArgs.parseKeyAction(null));
+        assertEquals("hold", ToolArgs.parseKeyAction("HOLD"));
+        assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parseKeyAction("tap")).code());
+
+        assertEquals("click", ToolArgs.parseScreenAction("click"));
+        assertEquals("close", ToolArgs.parseScreenAction("CLOSE"));
+        assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parseScreenAction(null)).code());
+        assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parseScreenAction("drag")).code());
     }
 }

@@ -12,6 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.slf4j.Logger;
@@ -26,9 +27,11 @@ public final class SaddleNeoForgeClientMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(SaddleNeoForgeClientMod.class);
 
     private BridgeServer bridgeServer;
+    private ClientTools.KeyHoldTracker keyHoldTracker;
 
     public SaddleNeoForgeClientMod(IEventBus modEventBus) {
         modEventBus.addListener(this::onClientSetup);
+        NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onGameShuttingDown);
     }
 
@@ -41,8 +44,9 @@ public final class SaddleNeoForgeClientMod {
         event.enqueueWork(() -> {
             Minecraft client = Minecraft.getInstance();
             ClientThreadRunner runner = new ClientThreadRunner(ClientThreadRunner.DEFAULT_TIMEOUT);
+            ClientTools.KeyHoldTracker tracker = new ClientTools.KeyHoldTracker();
             ToolRegistry registry = new ToolRegistry();
-            ClientTools.registerAll(registry, runner);
+            ClientTools.registerAll(registry, runner, tracker);
 
             ExtensionContext extensionContext = ExtensionContext.builder(registry)
                 .service(ClientThreadRunner.class, runner)
@@ -55,9 +59,14 @@ public final class SaddleNeoForgeClientMod {
                 LOGGER.error("Failed to load Saddle client extension '{}'", failure.extensionId(), failure.error());
             }
 
-            Path sessionPath = client.gameDirectory.toPath().resolve(".saddle").resolve("client-session.json");
+            Path sessionPath = client.gameDirectory.toPath()
+                .toAbsolutePath()
+                .normalize()
+                .resolve(".saddle")
+                .resolve("client-session.json");
             try {
                 bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+                keyHoldTracker = tracker;
                 LOGGER.info(
                     "Saddle client bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {}, failedExtensions: {})",
                     bridgeServer.port(),
@@ -72,7 +81,17 @@ public final class SaddleNeoForgeClientMod {
         });
     }
 
+    private void onClientTick(ClientTickEvent.Post event) {
+        if (keyHoldTracker != null) {
+            keyHoldTracker.tick();
+        }
+    }
+
     private void onGameShuttingDown(GameShuttingDownEvent event) {
+        if (keyHoldTracker != null) {
+            keyHoldTracker.releaseAll();
+            keyHoldTracker = null;
+        }
         if (bridgeServer == null) {
             return;
         }

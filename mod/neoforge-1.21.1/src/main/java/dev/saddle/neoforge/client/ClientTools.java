@@ -1,7 +1,9 @@
 package dev.saddle.neoforge.client;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.StandardTools;
@@ -14,9 +16,17 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -25,23 +35,69 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Registers core client-side Saddle tools (status, connect, disconnect, screenshot).
+ * Registers client-side Saddle tools (status, connect, disconnect, screenshot,
+ * keybinds, key input, and client-only screen inspection/interaction).
  */
 final class ClientTools {
     private static final int DEFAULT_MC_PORT = 25565;
+    private static final int MIN_HOLD_TICKS = 1;
+    private static final int MAX_HOLD_TICKS = 200;
     private static final DateTimeFormatter FILE_STAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC);
 
     private ClientTools() {}
 
-    static void registerAll(ToolRegistry registry, ClientThreadRunner runner) {
+    static void registerAll(ToolRegistry registry, ClientThreadRunner runner, KeyHoldTracker keyHoldTracker) {
         Objects.requireNonNull(registry, "registry");
         Objects.requireNonNull(runner, "runner");
+        Objects.requireNonNull(keyHoldTracker, "keyHoldTracker");
 
         registry.register(new StatusTool(runner));
         registry.register(new ConnectTool(runner));
         registry.register(new DisconnectTool(runner));
         registry.register(new ScreenshotTool(runner));
+        registry.register(new KeybindsTool(runner));
+        registry.register(new KeyTool(runner, keyHoldTracker));
+        registry.register(new ScreenStateTool(runner));
+        registry.register(new ScreenActionTool(runner));
+    }
+
+    /**
+     * Tracks timed key holds on the client thread and releases them on ClientTickEvent.Post.
+     */
+    static final class KeyHoldTracker {
+        private final Map<InputConstants.Key, Integer> heldKeys = new HashMap<>();
+
+        void scheduleRelease(InputConstants.Key key, int ticks) {
+            heldKeys.put(key, ticks);
+        }
+
+        void clear(InputConstants.Key key) {
+            heldKeys.remove(key);
+        }
+
+        void tick() {
+            if (heldKeys.isEmpty()) {
+                return;
+            }
+            List<Map.Entry<InputConstants.Key, Integer>> snapshot = new ArrayList<>(heldKeys.entrySet());
+            for (Map.Entry<InputConstants.Key, Integer> entry : snapshot) {
+                int remaining = entry.getValue();
+                if (remaining <= 1) {
+                    heldKeys.remove(entry.getKey());
+                    KeyMapping.set(entry.getKey(), false);
+                } else {
+                    heldKeys.put(entry.getKey(), remaining - 1);
+                }
+            }
+        }
+
+        void releaseAll() {
+            for (InputConstants.Key key : new ArrayList<>(heldKeys.keySet())) {
+                KeyMapping.set(key, false);
+            }
+            heldKeys.clear();
+        }
     }
 
     private static final class StatusTool implements SaddleTool {
@@ -202,7 +258,11 @@ final class ClientTools {
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
             return runner.run(client -> {
-                Path screenshotsDir = client.gameDirectory.toPath().resolve(".saddle").resolve("screenshots");
+                Path screenshotsDir = client.gameDirectory.toPath()
+                    .toAbsolutePath()
+                    .normalize()
+                    .resolve(".saddle")
+                    .resolve("screenshots");
                 try {
                     Files.createDirectories(screenshotsDir);
                 } catch (IOException e) {
@@ -210,7 +270,7 @@ final class ClientTools {
                 }
 
                 String fileName = "client-" + FILE_STAMP.format(Instant.now()) + ".png";
-                Path outputPath = screenshotsDir.resolve(fileName);
+                Path outputPath = screenshotsDir.resolve(fileName).normalize();
 
                 int width;
                 int height;
@@ -223,11 +283,300 @@ final class ClientTools {
                 }
 
                 JsonObject result = new JsonObject();
-                result.addProperty("path", outputPath.toAbsolutePath().toString());
+                result.addProperty("path", outputPath.toString());
                 result.addProperty("width", width);
                 result.addProperty("height", height);
                 return result;
             });
         }
+    }
+
+    private static final class KeybindsTool implements SaddleTool {
+        private final ClientThreadRunner runner;
+
+        private KeybindsTool(ClientThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_KEYBINDS;
+        }
+
+        @Override
+        public String description() {
+            return "Lists registered vanilla and modded KeyMappings (args: optional filter substring)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String filter = ToolArgs.optionalString(args, "filter");
+            String normalizedFilter = filter != null ? filter.toLowerCase(Locale.ROOT) : null;
+
+            return runner.run(client -> {
+                JsonArray list = new JsonArray();
+                for (KeyMapping mapping : client.options.keyMappings) {
+                    if (normalizedFilter != null
+                        && !mapping.getName().toLowerCase(Locale.ROOT).contains(normalizedFilter)
+                        && !mapping.getCategory().toLowerCase(Locale.ROOT).contains(normalizedFilter)) {
+                        continue;
+                    }
+                    JsonObject item = new JsonObject();
+                    item.addProperty("name", mapping.getName());
+                    item.addProperty("category", mapping.getCategory());
+                    item.addProperty("key", mapping.getKey().getName());
+                    item.addProperty("isDown", mapping.isDown());
+                    list.add(item);
+                }
+                JsonObject result = new JsonObject();
+                result.addProperty("count", list.size());
+                result.add("keybinds", list);
+                return result;
+            });
+        }
+    }
+
+    private static final class KeyTool implements SaddleTool {
+        private final ClientThreadRunner runner;
+        private final KeyHoldTracker tracker;
+
+        private KeyTool(ClientThreadRunner runner, KeyHoldTracker tracker) {
+            this.runner = runner;
+            this.tracker = tracker;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_KEY;
+        }
+
+        @Override
+        public String description() {
+            return "Triggers a registered KeyMapping by name (args: name, optional action: click|press|release|hold, holdTicks 1..200)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String keyName = ToolArgs.requireString(args, "name");
+            String action = ToolArgs.parseKeyAction(ToolArgs.optionalString(args, "action"));
+            Integer holdTicks = ToolArgs.parseOptionalBoundedInt(args, "holdTicks", MIN_HOLD_TICKS, MAX_HOLD_TICKS);
+            if ("hold".equals(action) && holdTicks == null) {
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Action 'hold' requires 'holdTicks' (1 to 200)");
+            }
+            if (!"hold".equals(action) && holdTicks != null) {
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "'holdTicks' is only valid when action is 'hold'");
+            }
+
+            return runner.run(client -> {
+                KeyMapping mapping = findKeyMapping(client.options.keyMappings, keyName);
+                InputConstants.Key key = mapping.getKey();
+
+                switch (action) {
+                    case "click" -> {
+                        tracker.clear(key);
+                        KeyMapping.click(key);
+                    }
+                    case "press" -> {
+                        tracker.clear(key);
+                        KeyMapping.set(key, true);
+                    }
+                    case "release" -> {
+                        tracker.clear(key);
+                        KeyMapping.set(key, false);
+                    }
+                    case "hold" -> {
+                        KeyMapping.set(key, true);
+                        tracker.scheduleRelease(key, holdTicks);
+                    }
+                    default -> throw new IllegalStateException("Unexpected key action: " + action);
+                }
+
+                JsonObject result = new JsonObject();
+                result.addProperty("name", mapping.getName());
+                result.addProperty("action", action);
+                result.addProperty("isDown", mapping.isDown());
+                if (holdTicks != null) {
+                    result.addProperty("holdTicks", holdTicks);
+                }
+                return result;
+            });
+        }
+    }
+
+    private static final class ScreenStateTool implements SaddleTool {
+        private final ClientThreadRunner runner;
+
+        private ScreenStateTool(ClientThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_SCREEN_STATE;
+        }
+
+        @Override
+        public String description() {
+            return "Inspects the currently open client Screen and its AbstractWidget elements";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            return runner.run(client -> {
+                Screen screen = client.screen;
+                JsonObject result = new JsonObject();
+                result.addProperty("hasScreen", screen != null);
+                if (screen == null) {
+                    result.add("screen", null);
+                    result.add("widgets", new JsonArray());
+                    return result;
+                }
+
+                result.addProperty("screen", screen.getClass().getSimpleName());
+                result.addProperty("title", screen.getTitle().getString());
+                result.addProperty("width", screen.width);
+                result.addProperty("height", screen.height);
+
+                JsonArray widgets = new JsonArray();
+                List<AbstractWidget> widgetList = collectWidgets(screen);
+                for (int i = 0; i < widgetList.size(); i++) {
+                    AbstractWidget widget = widgetList.get(i);
+                    JsonObject widgetJson = new JsonObject();
+                    widgetJson.addProperty("index", i);
+                    widgetJson.addProperty("type", widget.getClass().getSimpleName());
+                    widgetJson.addProperty("label", widget.getMessage().getString());
+                    widgetJson.addProperty("x", widget.getX());
+                    widgetJson.addProperty("y", widget.getY());
+                    widgetJson.addProperty("width", widget.getWidth());
+                    widgetJson.addProperty("height", widget.getHeight());
+                    widgetJson.addProperty("active", widget.active);
+                    widgetJson.addProperty("visible", widget.visible);
+                    widgets.add(widgetJson);
+                }
+                result.add("widgets", widgets);
+                return result;
+            });
+        }
+    }
+
+    private static final class ScreenActionTool implements SaddleTool {
+        private final ClientThreadRunner runner;
+
+        private ScreenActionTool(ClientThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_SCREEN_ACTION;
+        }
+
+        @Override
+        public String description() {
+            return "Interacts with the open client Screen (args: action click|type|close; click uses widgetIndex or x/y + optional button; type uses text)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String action = ToolArgs.parseScreenAction(ToolArgs.optionalString(args, "action"));
+            Integer widgetIndex = ToolArgs.optionalInt(args, "widgetIndex");
+            Double x = ToolArgs.optionalDouble(args, "x");
+            Double y = ToolArgs.optionalDouble(args, "y");
+            int button = ToolArgs.parseBoundedInt(args, "button", 0, 0, 2);
+            String text = ToolArgs.optionalString(args, "text");
+
+            if ("click".equals(action) && widgetIndex == null && (x == null || y == null)) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Action 'click' requires either 'widgetIndex' or both 'x' and 'y'"
+                );
+            }
+            if ("type".equals(action) && (text == null || text.isEmpty())) {
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Action 'type' requires non-empty 'text'");
+            }
+
+            return runner.run(client -> {
+                Screen screen = client.screen;
+                if (screen == null) {
+                    throw new ToolException(StandardTools.ERR_NO_SCREEN, "No client Screen is currently open");
+                }
+
+                JsonObject result = new JsonObject();
+                result.addProperty("action", action);
+                result.addProperty("screenBefore", screen.getClass().getSimpleName());
+
+                switch (action) {
+                    case "click" -> {
+                        double clickX;
+                        double clickY;
+                        if (widgetIndex != null) {
+                            List<AbstractWidget> widgets = collectWidgets(screen);
+                            if (widgetIndex < 0 || widgetIndex >= widgets.size()) {
+                                throw new ToolException(
+                                    StandardTools.ERR_INVALID_ARGS,
+                                    "widgetIndex " + widgetIndex + " is out of range (0.." + (widgets.size() - 1) + ")"
+                                );
+                            }
+                            AbstractWidget widget = widgets.get(widgetIndex);
+                            clickX = widget.getX() + widget.getWidth() / 2.0;
+                            clickY = widget.getY() + widget.getHeight() / 2.0;
+                            result.addProperty("widgetIndex", widgetIndex);
+                            result.addProperty("widgetLabel", widget.getMessage().getString());
+                        } else {
+                            clickX = x;
+                            clickY = y;
+                        }
+                        boolean handled = screen.mouseClicked(clickX, clickY, button);
+                        screen.mouseReleased(clickX, clickY, button);
+                        result.addProperty("x", clickX);
+                        result.addProperty("y", clickY);
+                        result.addProperty("button", button);
+                        result.addProperty("handled", handled);
+                    }
+                    case "type" -> {
+                        int handledChars = 0;
+                        for (int i = 0; i < text.length(); i++) {
+                            if (screen.charTyped(text.charAt(i), 0)) {
+                                handledChars++;
+                            }
+                        }
+                        result.addProperty("length", text.length());
+                        result.addProperty("handledChars", handledChars);
+                    }
+                    case "close" -> {
+                        screen.onClose();
+                        result.addProperty("closed", true);
+                    }
+                    default -> throw new IllegalStateException("Unexpected screen action: " + action);
+                }
+
+                Screen after = client.screen;
+                if (after != null) {
+                    result.addProperty("screenAfter", after.getClass().getSimpleName());
+                } else {
+                    result.add("screenAfter", null);
+                }
+                return result;
+            });
+        }
+    }
+
+    private static KeyMapping findKeyMapping(KeyMapping[] mappings, String name) throws ToolException {
+        for (KeyMapping mapping : mappings) {
+            if (mapping.getName().equals(name)) {
+                return mapping;
+            }
+        }
+        throw new ToolException(StandardTools.ERR_KEYBIND_NOT_FOUND, "Unknown keybind: " + name);
+    }
+
+    private static List<AbstractWidget> collectWidgets(Screen screen) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget widget) {
+                widgets.add(widget);
+            }
+        }
+        return widgets;
     }
 }

@@ -34,6 +34,10 @@ public final class StandardTools {
     public static final String CLIENT_CONNECT = "client.connect";
     public static final String CLIENT_DISCONNECT = "client.disconnect";
     public static final String CLIENT_SCREENSHOT = "client.screenshot";
+    public static final String CLIENT_KEYBINDS = "client.keybinds";
+    public static final String CLIENT_KEY = "client.key";
+    public static final String CLIENT_SCREEN_STATE = "client.screen_state";
+    public static final String CLIENT_SCREEN_ACTION = "client.screen_action";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";
@@ -41,4 +45,6 @@ public final class StandardTools {
     public static final String ERR_INVALID_DIMENSION = "invalid_dimension";
     public static final String ERR_INVALID_GAME_MODE = "invalid_game_mode";
     public static final String ERR_ENTITY_NOT_FOUND = "entity_not_found";
+    public static final String ERR_KEYBIND_NOT_FOUND = "keybind_not_found";
+    public static final String ERR_NO_SCREEN = "no_screen";
 }

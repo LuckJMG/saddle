@@ -251,6 +251,37 @@ public final class ToolArgs {
         return parseBoundedInt(args, key, defaultPort, 1, 65535);
     }
 
+    public static String parseKeyAction(String raw) throws ToolException {
+        if (raw == null) {
+            return "click";
+        }
+        String normalized = raw.toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "click", "press", "release", "hold" -> normalized;
+            default -> throw new ToolException(
+                StandardTools.ERR_INVALID_ARGS,
+                "Argument 'action' must be one of click, press, release, hold"
+            );
+        };
+    }
+
+    public static String parseScreenAction(String raw) throws ToolException {
+        if (raw == null || raw.isBlank()) {
+            throw new ToolException(
+                StandardTools.ERR_INVALID_ARGS,
+                "Missing required 'action' argument (click, type, or close)"
+            );
+        }
+        String normalized = raw.toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "click", "type", "close" -> normalized;
+            default -> throw new ToolException(
+                StandardTools.ERR_INVALID_ARGS,
+                "Argument 'action' must be one of click, type, close"
+            );
+        };
+    }
+
     public static LookRotation computeLookAt(
         double eyeX,
         double eyeY,
