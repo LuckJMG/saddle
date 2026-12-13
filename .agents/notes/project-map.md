@@ -6,7 +6,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 ## Requirements
 - Let an agent interact with Minecraft by simulating one or multiple concurrent players to test mod behavior during development and test modpacks.
 - Cover normal player actions that server commands cannot perform, such as using items, placing and interacting with blocks, and attacking or killing entities.
-- Keep built-in tools mod-agnostic and focused on basic Minecraft player and world primitives; leave mod-specific diagnostics (such as custom mob-cap analysis) to external `SaddleExtension` plugins.
+- Keep built-in tools mod-agnostic and scoped by role: Saddle owns simulated-player body, actions, and structured JSON state reads, while the Minecraft server console owns world/environment setup commands (`/give`, `/summon`, `/setblock`, `/time`, `/gamerule`). Leave mod-specific diagnostics to external `SaddleExtension` plugins.
 - Support easy extension so other developers and their agents can add tools for their own mods or for third-party mods in a modpack (without modifying Saddle or the third-party mods).
 - Optimize the tool interface and ergonomics specifically for agent use.
 - Keep execution efficient and secure.
