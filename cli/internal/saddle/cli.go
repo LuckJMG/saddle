@@ -46,7 +46,7 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 
 	rest := fs.Args()
 	if len(rest) == 0 {
-		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--client] [--session path] [--timeout 15s] <status|tools|call|wait>")
+		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--client] [--session path] [--timeout 15s] <status|tools|call|wait|subset>")
 	}
 
 	cmd := rest[0]
@@ -67,8 +67,10 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 		return runCall(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, cmdArgs)
 	case "wait":
 		return runWait(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, cmdArgs)
+	case "subset":
+		return runSubset(out, cmdArgs)
 	default:
-		return writeError(out, ExitUsageError, "unknown_command", fmt.Sprintf("unknown command %q; expected status, tools, call, or wait", cmd))
+		return writeError(out, ExitUsageError, "unknown_command", fmt.Sprintf("unknown command %q; expected status, tools, call, wait, or subset", cmd))
 	}
 }
 
