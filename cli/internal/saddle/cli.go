@@ -3,11 +3,13 @@ package saddle
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -133,6 +135,11 @@ func callBridge(
 	}
 
 	status, raw, err := NewClient(session, timeout).Do(method, path, body)
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return writeError(out, ExitConnError, "connection_error", fmt.Sprintf(
+			"no bridge at %s:%d. The session file is probably stale: %s. Start Minecraft with Saddle enabled, or delete the file.",
+			session.Host, session.Port, sessionPath))
+	}
 	if err != nil {
 		return writeError(out, ExitConnError, "connection_error", err.Error())
 	}

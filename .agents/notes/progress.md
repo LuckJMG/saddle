@@ -19,3 +19,9 @@
 - Introduced: Typed Java extension API (`SaddleExtension` discovered via `ServiceLoader`, dynamic CLI discovery via `GET /tools` and `POST /call`) vs declarative CLI workflows/macros, plus the security risk of arbitrary dynamic scripting inside the JVM.
 - Demonstrated understanding: User clarified that agents also need to extend Saddle for third-party mods inside a modpack (such as Aeronautics or Cobblemon) without modifying those mods, and approved the Java extension API + dynamic CLI discovery model. Implemented in `mod/core` and `cli/`.
 - Needs reinforcement: None recorded yet.
+
+
+## Session file lifecycle
+- Introduced: JVM shutdown hooks run on SIGTERM and normal exit, not on SIGKILL. A stale `session.json` makes the CLI dial a dead port.
+- Demonstrated understanding: User chose to keep the `SessionFile` shutdown hook (commit `3be9529`) and to add a concise CLI message for a refused connection, with the `connection_error` code and exit code `3` unchanged. User rejected `client.quit` as the fix for this problem.
+- Needs reinforcement: None recorded yet.

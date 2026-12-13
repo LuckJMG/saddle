@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -177,6 +178,22 @@ func TestCLICommandsAndExitCodes(t *testing.T) {
 	code = Run([]string{"status"}, &out, noEnv, cwd)
 	if code != ExitConnError || !bytes.Contains(out.Bytes(), []byte(`"session_not_found"`)) {
 		t.Fatalf("expected ExitConnError (3) on missing session, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestCLIReportsStaleSession(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedPort := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	sessionPath := writeSessionFile(t, "127.0.0.1", closedPort, "token")
+
+	var out bytes.Buffer
+	code := Run([]string{"--session", sessionPath, "status"}, &out, func(string) string { return "" }, os.Getwd)
+	if code != ExitConnError || !bytes.Contains(out.Bytes(), []byte(`"connection_error"`)) || !bytes.Contains(out.Bytes(), []byte("probably stale: "+sessionPath)) {
+		t.Fatalf("expected stale session error, got code=%d out=%s", code, out.String())
 	}
 }
 
