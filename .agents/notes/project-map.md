@@ -6,7 +6,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 ## Requirements
 - Let an agent interact with Minecraft by simulating one or multiple concurrent players to test mod behavior during development and test modpacks.
 - Cover normal player actions that server commands cannot perform, such as using items, placing and interacting with blocks, and attacking or killing entities.
-- Allow inspecting server and world state (such as entity distribution per player and mob caps) in addition to player actions.
+- Keep built-in tools mod-agnostic and focused on basic Minecraft player and world primitives; leave mod-specific diagnostics (such as custom mob-cap analysis) to external `SaddleExtension` plugins.
 - Support easy extension so other developers and their agents can add tools for their own mods or for third-party mods in a modpack (without modifying Saddle or the third-party mods).
 - Optimize the tool interface and ergonomics specifically for agent use.
 - Keep execution efficient and secure.
@@ -14,7 +14,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 ## Components
 - `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, and exit codes (`0`, `1`, `2`, `3`).
 - `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, and `BridgeServer`.
-- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [implemented]: NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), `ServerStatusTool` (`server.status`), `SimulatedPlayerConnection` (`EmbeddedChannel`), `SimulatedPlayerManager`, `PlayerTools` (`player.spawn`, `player.list`, `player.state`, `player.despawn`), and `WorldActionTools` (`player.move`, `player.interact_block`, `player.use_item`, `world.nearby`). Verified with `cd mod && ./gradlew :core:test :neoforge-1.21.1:build`.
+- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [implemented]: NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), `ServerStatusTool` (`server.status`), `SimulatedPlayerConnection` (`EmbeddedChannel`), `SimulatedPlayerManager`, `PlayerTools` (`player.spawn`, `player.list`, `player.state`, `player.despawn`), `WorldActionTools` (`player.move`, `player.interact_block`, `player.use_item`, `world.nearby`), and `InventoryCombatTools` (`player.select_slot`, `player.drop_item`, `player.attack_entity`, `player.interact_entity`, `player.break_block`). Verified with `cd mod && ./gradlew :core:test :neoforge-1.21.1:build`.
 
 ## Main Flow
 Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on CLI and `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
@@ -31,4 +31,4 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 - Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
-- Combat/entity interaction tools, inventory/slot management, and server-wide world inspection tools (mob caps, entity distribution per player).
+- Live runtime verification of `InventoryCombatTools`, example third-party `SaddleExtension` workflow, and optional real Minecraft client mod.

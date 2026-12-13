@@ -2,7 +2,7 @@
 
 ## Player simulation architecture
 - Introduced: In-server fake players vs external headless protocol clients vs real Minecraft client with a client mod. Modded client-server handshake and registry sync requirements. NeoForge `FakePlayer` (for machines, skips `PlayerList`/chunks/ticks, filtered by mods) vs full `ServerPlayer` registered in `PlayerList` with a simulated connection.
-- Demonstrated understanding: User chose the mixed scheme (server-side fake players + optional real Minecraft client with a Saddle mod) to test both client-server networking and modpack behavior while keeping heavy client instances optional for efficiency. Confirmed in high-level Design checkpoint. User identified that `FakePlayer` is primarily for mod automation/machines and chose full `ServerPlayer` in `PlayerList` for Saddle's simulated players.
+- Demonstrated understanding: User chose the mixed scheme (server-side fake players + optional real Minecraft client with a Saddle mod) to test both client-server networking and modpack behavior while keeping heavy client instances optional for efficiency. Confirmed in high-level Design checkpoint. User identified that `FakePlayer` is primarily for mod automation/machines and chose full `ServerPlayer` in `PlayerList` for Saddle's simulated players. User clarified that Saddle targets closed local development environments where agents already have server console access, so built-in tools stay mod-agnostic and avoid duplicating server console commands like `/give`.
 - Needs reinforcement: None recorded yet.
 
 ## Agent interface and transport security
