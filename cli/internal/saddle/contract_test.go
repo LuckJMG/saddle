@@ -1,0 +1,249 @@
+package saddle
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+var expectedStandardTools = []string{
+	"server.status",
+	"player.spawn",
+	"player.list",
+	"player.state",
+	"player.messages",
+	"player.despawn",
+	"player.move",
+	"player.interact_block",
+	"player.use_item",
+	"world.nearby",
+	"player.select_slot",
+	"player.drop_item",
+	"player.attack_entity",
+	"player.interact_entity",
+	"player.break_block",
+	"container.state",
+	"container.click",
+	"container.close",
+}
+
+// TestAdapterContract verifies that any running Saddle server adapter (NeoForge, Fabric, etc.)
+// implements all 18 canonical tools with consistent JSON responses and error codes.
+// Set SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json to run against a live server.
+func TestAdapterContract(t *testing.T) {
+	sessionPath := strings.TrimSpace(os.Getenv("SADDLE_CONTRACT_SESSION"))
+	if sessionPath == "" {
+		t.Skip("set SADDLE_CONTRACT_SESSION to run the live adapter contract suite")
+	}
+
+	runCLI := func(args ...string) (int, map[string]any) {
+		t.Helper()
+		fullArgs := append([]string{"--session", sessionPath}, args...)
+		var out bytes.Buffer
+		code := Run(fullArgs, &out, os.Getenv, os.Getwd)
+		var payload map[string]any
+		if err := json.Unmarshal(out.Bytes(), &payload); err != nil {
+			t.Fatalf("command %v returned non-JSON output %q: %v", args, out.String(), err)
+		}
+		return code, payload
+	}
+
+	callOK := func(tool string, argsJSON string) map[string]any {
+		t.Helper()
+		cmd := []string{"call", tool}
+		if argsJSON != "" {
+			cmd = append(cmd, "--args", argsJSON)
+		}
+		code, payload := runCLI(cmd...)
+		if code != ExitOK || payload["ok"] != true {
+			t.Fatalf("call %s (%s) failed: exit=%d payload=%v", tool, argsJSON, code, payload)
+		}
+		res, ok := payload["result"].(map[string]any)
+		if !ok {
+			t.Fatalf("call %s expected object result, got %T (%v)", tool, payload["result"], payload["result"])
+		}
+		return res
+	}
+
+	callExpectErr := func(tool string, argsJSON string, wantCode string) {
+		t.Helper()
+		code, payload := runCLI("call", tool, "--args", argsJSON)
+		if code != ExitToolError || payload["ok"] != false {
+			t.Fatalf("call %s (%s) expected tool error %q, got exit=%d payload=%v", tool, argsJSON, wantCode, code, payload)
+		}
+		errObj, ok := payload["error"].(map[string]any)
+		if !ok || errObj["code"] != wantCode {
+			t.Fatalf("call %s (%s) expected error.code=%q, got %v", tool, argsJSON, wantCode, payload["error"])
+		}
+	}
+
+	// 1. Bridge status and full 18-tool catalog.
+	code, statusPayload := runCLI("status")
+	if code != ExitOK || statusPayload["ok"] != true || statusPayload["status"] != "ready" {
+		t.Fatalf("status contract failed: exit=%d payload=%v", code, statusPayload)
+	}
+
+	code, toolsPayload := runCLI("tools")
+	if code != ExitOK || toolsPayload["ok"] != true {
+		t.Fatalf("tools contract failed: exit=%d payload=%v", code, toolsPayload)
+	}
+	rawTools, ok := toolsPayload["tools"].([]any)
+	if !ok {
+		t.Fatalf("tools payload missing array: %v", toolsPayload)
+	}
+	toolSet := make(map[string]bool, len(rawTools))
+	for _, item := range rawTools {
+		if m, ok := item.(map[string]any); ok {
+			if name, ok := m["name"].(string); ok {
+				toolSet[name] = true
+			}
+		}
+	}
+	for _, want := range expectedStandardTools {
+		if !toolSet[want] {
+			t.Fatalf("missing canonical tool %q in /tools catalog", want)
+		}
+	}
+
+	// 2. server.status baseline.
+	srvStatus := callOK("server.status", "")
+	for _, field := range []string{"minecraftVersion", "playerCount", "maxPlayers", "averageTickTimeMs", "players", "dimensions"} {
+		if _, exists := srvStatus[field]; !exists {
+			t.Fatalf("server.status missing field %q: %v", field, srvStatus)
+		}
+	}
+
+	// 3. player.spawn, duplicate rejection, and automatic cleanup.
+	const botA = "ContractA"
+	const botB = "ContractB"
+	t.Cleanup(func() {
+		runCLI("call", "player.despawn", "--args", fmt.Sprintf(`{"name":"%s"}`, botA))
+		runCLI("call", "player.despawn", "--args", fmt.Sprintf(`{"name":"%s"}`, botB))
+	})
+
+	spawnA := callOK("player.spawn", fmt.Sprintf(`{"name":"%s","gameMode":"creative"}`, botA))
+	uuidA, _ := spawnA["uuid"].(string)
+	if uuidA == "" || spawnA["gameMode"] != "creative" {
+		t.Fatalf("unexpected player.spawn result for %s: %v", botA, spawnA)
+	}
+	callExpectErr("player.spawn", fmt.Sprintf(`{"name":"%s"}`, botA), "player_already_exists")
+
+	spawnB := callOK("player.spawn", fmt.Sprintf(`{"name":"%s","gameMode":"survival"}`, botB))
+	uuidB, _ := spawnB["uuid"].(string)
+	if uuidB == "" || spawnB["gameMode"] != "survival" {
+		t.Fatalf("unexpected player.spawn result for %s: %v", botB, spawnB)
+	}
+
+	// 4. player.list and player.state.
+	code, listPayload := runCLI("call", "player.list")
+	if code != ExitOK || listPayload["ok"] != true {
+		t.Fatalf("player.list failed: exit=%d payload=%v", code, listPayload)
+	}
+	if listSlice, ok := listPayload["result"].([]any); !ok || len(listSlice) < 2 {
+		t.Fatalf("player.list expected >= 2 players, got %v", listPayload["result"])
+	}
+
+	stateA := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
+	for _, field := range []string{"x", "y", "z", "yaw", "pitch", "health", "foodLevel", "isAlive", "sneaking", "isUsingItem", "selectedSlot", "inventory"} {
+		if _, exists := stateA[field]; !exists {
+			t.Fatalf("player.state missing field %q: %v", field, stateA)
+		}
+	}
+
+	// 5. player.messages (captures botB join system chat, sinceSeq, clear).
+	msgs := callOK("player.messages", fmt.Sprintf(`{"name":"%s"}`, botA))
+	msgList, _ := msgs["messages"].([]any)
+	foundJoin := false
+	for _, raw := range msgList {
+		if m, ok := raw.(map[string]any); ok {
+			if text, _ := m["text"].(string); strings.Contains(text, botB) {
+				foundJoin = true
+			}
+		}
+	}
+	if !foundJoin {
+		t.Fatalf("expected %s to capture join message for %s, got %v", botA, botB, msgs)
+	}
+	lastSeq := int(msgs["lastSeq"].(float64))
+	incMsgs := callOK("player.messages", fmt.Sprintf(`{"name":"%s","sinceSeq":%d}`, botA, lastSeq))
+	if arr, _ := incMsgs["messages"].([]any); len(arr) != 0 {
+		t.Fatalf("expected 0 messages after sinceSeq=%d, got %v", lastSeq, incMsgs)
+	}
+	callOK("player.messages", fmt.Sprintf(`{"name":"%s","clear":true}`, botA))
+
+	// 6. player.move (with lookAt and persistent sneaking) + temporary sneak override in interact_block.
+	bx, _ := spawnA["x"].(float64)
+	by, _ := spawnA["y"].(float64)
+	bz, _ := spawnA["z"].(float64)
+	moved := callOK("player.move", fmt.Sprintf(
+		`{"name":"%s","x":%f,"y":%f,"z":%f,"lookAt":{"x":%f,"y":%f,"z":%f},"sneaking":true}`,
+		botA, bx, by, bz, bx, by-4, bz,
+	))
+	if moved["sneaking"] != true {
+		t.Fatalf("expected sneaking=true after player.move, got %v", moved)
+	}
+
+	interacted := callOK("player.interact_block", fmt.Sprintf(
+		`{"name":"%s","x":%d,"y":%d,"z":%d,"face":"up","sneaking":false}`,
+		botA, int(bx), int(by)-1, int(bz),
+	))
+	if interacted["sneaking"] != false || interacted["interactionResult"] == nil {
+		t.Fatalf("unexpected player.interact_block result: %v", interacted)
+	}
+	stateAfterOverride := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
+	if stateAfterOverride["sneaking"] != true {
+		t.Fatalf("expected persistent sneaking=true to be restored after temporary override, got %v", stateAfterOverride)
+	}
+
+	// 7. player.use_item (holdTicks, release, invalid combo).
+	callOK("player.use_item", fmt.Sprintf(`{"name":"%s","holdTicks":10}`, botA))
+	callOK("player.use_item", fmt.Sprintf(`{"name":"%s","release":true}`, botA))
+	callExpectErr("player.use_item", fmt.Sprintf(`{"name":"%s","release":true,"holdTicks":5}`, botA), "invalid_args")
+
+	// 8. world.nearby + player.break_block.
+	nearby := callOK("world.nearby", fmt.Sprintf(`{"player":"%s","radius":3,"maxBlocks":5}`, botA))
+	blocks, _ := nearby["blocks"].([]any)
+	if len(blocks) == 0 {
+		t.Fatalf("expected non-empty nearby blocks around %s, got %v", botA, nearby)
+	}
+	firstBlock := blocks[0].(map[string]any)
+	broken := callOK("player.break_block", fmt.Sprintf(
+		`{"name":"%s","x":%d,"y":%d,"z":%d}`,
+		botA, int(firstBlock["x"].(float64)), int(firstBlock["y"].(float64)), int(firstBlock["z"].(float64)),
+	))
+	if broken["destroyed"] != true || broken["block"] != "minecraft:air" {
+		t.Fatalf("unexpected player.break_block result: %v", broken)
+	}
+
+	// 9. Inventory and entity tools.
+	slotRes := callOK("player.select_slot", fmt.Sprintf(`{"name":"%s","slot":4}`, botA))
+	if int(slotRes["selectedSlot"].(float64)) != 4 {
+		t.Fatalf("expected selectedSlot=4, got %v", slotRes)
+	}
+	callOK("player.drop_item", fmt.Sprintf(`{"name":"%s","all":false}`, botA))
+	callOK("player.interact_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
+	callOK("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
+	callExpectErr("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidA), "invalid_args")
+
+	// 10. Container tools.
+	cState := callOK("container.state", fmt.Sprintf(`{"name":"%s"}`, botA))
+	if cState["menuType"] != "minecraft:inventory" || int(cState["slotCount"].(float64)) != 46 {
+		t.Fatalf("unexpected container.state result: %v", cState)
+	}
+	callOK("container.click", fmt.Sprintf(`{"name":"%s","slot":36,"button":0,"clickType":"pickup"}`, botA))
+	callExpectErr("container.click", fmt.Sprintf(`{"name":"%s","slot":99}`, botA), "invalid_args")
+	cClose := callOK("container.close", fmt.Sprintf(`{"name":"%s"}`, botA))
+	if cClose["closed"] != false {
+		t.Fatalf("expected closed=false when no external container is open, got %v", cClose)
+	}
+
+	// 11. Explicit despawn.
+	despA := callOK("player.despawn", fmt.Sprintf(`{"name":"%s"}`, botA))
+	despB := callOK("player.despawn", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if despA["despawned"] != true || despB["despawned"] != true {
+		t.Fatalf("unexpected despawn results: %v / %v", despA, despB)
+	}
+}

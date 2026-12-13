@@ -11,6 +11,7 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 ## Build and test commands
 
 - Run `cli` tests: `cd cli && go test ./...`
+- Run live adapter contract tests: `cd cli && SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json go test -v -count=1 -run TestAdapterContract ./internal/saddle`
 - Build `cli` binary: `cd cli && go build ./cmd/saddle`
 - Run `mod/core` tests: `cd mod && ./gradlew :core:test`
 - Build `mod/neoforge-1.21.1`: `cd mod && ./gradlew :neoforge-1.21.1:build`

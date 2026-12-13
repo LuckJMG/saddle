@@ -12,7 +12,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 - Keep execution efficient and secure.
 
 ## Components
-- `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, and exit codes (`0`, `1`, `2`, `3`).
+- `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, exit codes (`0`, `1`, `2`, `3`), and the loader-agnostic 18-tool live contract test suite (`TestAdapterContract` in `contract_test.go`).
 - `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, `BridgeServer`, `StandardTools` (canonical tool/error IDs), `ToolArgs` (shared JSON/math/range validators), and `MessageBuffer`.
 - `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [implemented]: thin NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), `ServerStatusTool`, `SimulatedPlayerConnection` (`EmbeddedChannel`), `SimulatedPlayerManager`, `PlayerTools`, `WorldActionTools`, `InventoryCombatTools`, and `ContainerTools` (18 tools total). Verified with `cd mod && ./gradlew :core:test :neoforge-1.21.1:build`.
 
@@ -31,4 +31,4 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 - Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
-- CLI-driven cross-adapter contract test suite, Maven/release publishing per `<loader>-<mcVersion>` artifact, example third-party `SaddleExtension`, and optional real Minecraft client mod.
+- Maven/release publishing per `<loader>-<mcVersion>` artifact, example third-party `SaddleExtension`, and optional real Minecraft client mod.
