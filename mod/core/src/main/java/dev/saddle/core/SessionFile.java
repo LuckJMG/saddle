@@ -13,14 +13,18 @@ import java.util.Objects;
 
 /**
  * Writes local bridge connection metadata (host, port, token) with owner-only
- * permissions on POSIX systems and removes the file when closed.
+ * permissions on POSIX systems and removes the file when closed or when the
+ * JVM exits through a normal shutdown, such as SIGTERM. SIGKILL still leaves the file.
  */
 public final class SessionFile implements AutoCloseable {
     private static final Gson GSON = new Gson();
     private final Path path;
+    private final Thread deleteOnExit;
 
     private SessionFile(Path path) {
         this.path = path;
+        this.deleteOnExit = new Thread(this::deleteQuietly, "saddle-session-cleanup");
+        Runtime.getRuntime().addShutdownHook(deleteOnExit);
     }
 
     public static SessionFile create(Path path, String host, int port, String token) throws IOException {
@@ -63,6 +67,19 @@ public final class SessionFile implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
+        try {
+            Runtime.getRuntime().removeShutdownHook(deleteOnExit);
+        } catch (IllegalStateException shutdownInProgress) {
+            // The hook runs anyway, and the delete below is idempotent.
+        }
         Files.deleteIfExists(path);
+    }
+
+    private void deleteQuietly() {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // Nothing can report the failure while the JVM exits.
+        }
     }
 }
