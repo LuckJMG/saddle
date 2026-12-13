@@ -1,6 +1,7 @@
 # Gradle build outputs
 mod/.gradle/
 mod/**/build/
+mod/**/run/
 
 # Runtime session files
 .saddle/

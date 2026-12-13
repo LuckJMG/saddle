@@ -14,7 +14,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 ## Components
 - `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, and exit codes (`0`, `1`, `2`, `3`).
 - `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, and `BridgeServer`.
-- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [chosen; not implemented yet]: first Minecraft adapter implementing server-side fake players, server inspection, and optional client-side control for Minecraft 1.21.1 on NeoForge.
+- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [written; build verification pending]: NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), and `ServerStatusTool` (`server.status`). Build was canceled mid-download due to host overheating and must be verified on the next machine (`cd mod && ./gradlew :core:test :neoforge-1.21.1:build`).
 
 ## Main Flow
 Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on CLI and `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)

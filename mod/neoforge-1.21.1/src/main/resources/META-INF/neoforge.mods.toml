@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "saddle"
+version = "0.1.0-SNAPSHOT"
+displayName = "Saddle"
+description = '''
+Agent-first harness and extensible toolset for Minecraft mod development.
+'''
+
+[[dependencies.saddle]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.saddle]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"

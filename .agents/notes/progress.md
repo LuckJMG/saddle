@@ -1,5 +1,11 @@
 # Cobuild Progress
 
+## Pending decision
+- Decision: Verify `mod/neoforge-1.21.1` build and review Implementation report on the stronger machine.
+- Stage: awaiting verification
+- Proposed approach: `mod/neoforge-1.21.1` files were written after user approval (`SaddleNeoForgeMod`, `ServerThreadRunner`, `ServerStatusTool`), but `./gradlew :neoforge-1.21.1:build` was canceled because the previous laptop overheated.
+- Awaiting: Run `cd mod && ./gradlew :core:test :neoforge-1.21.1:build` on the stronger machine, fix any build issues if present, update `AGENTS.md`, and continue to fake players.
+
 ## Player simulation architecture
 - Introduced: In-server fake players vs external headless protocol clients vs real Minecraft client with a client mod. Modded client-server handshake and registry sync requirements.
 - Demonstrated understanding: User chose the mixed scheme (server-side fake players + optional real Minecraft client with a Saddle mod) to test both client-server networking and modpack behavior while keeping heavy client instances optional for efficiency. Confirmed in high-level Design checkpoint.
