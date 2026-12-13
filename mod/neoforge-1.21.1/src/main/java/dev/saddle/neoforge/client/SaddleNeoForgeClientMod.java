@@ -5,7 +5,10 @@ import dev.saddle.core.BridgeServer;
 import dev.saddle.core.ExtensionContext;
 import dev.saddle.core.ExtensionLoadReport;
 import dev.saddle.core.LogCapture;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.TickWaiter;
 import dev.saddle.core.ToolRegistry;
+import dev.saddle.core.WaitTicksTool;
 import java.io.IOException;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
@@ -29,6 +32,7 @@ public final class SaddleNeoForgeClientMod {
 
     private BridgeServer bridgeServer;
     private ClientTools.KeyHoldTracker keyHoldTracker;
+    private TickWaiter tickWaiter;
 
     public SaddleNeoForgeClientMod(IEventBus modEventBus) {
         if (BridgeActivation.isEnabled()) {
@@ -50,8 +54,10 @@ public final class SaddleNeoForgeClientMod {
             Minecraft client = Minecraft.getInstance();
             ClientThreadRunner runner = new ClientThreadRunner(ClientThreadRunner.DEFAULT_TIMEOUT);
             ClientTools.KeyHoldTracker tracker = new ClientTools.KeyHoldTracker();
+            TickWaiter waiter = new TickWaiter();
             ToolRegistry registry = new ToolRegistry();
             ClientTools.registerAll(registry, runner, tracker);
+            registry.register(new WaitTicksTool(StandardTools.CLIENT_WAIT_TICKS, waiter));
 
             ExtensionContext extensionContext = ExtensionContext.builder(registry)
                 .service(ClientThreadRunner.class, runner)
@@ -72,6 +78,7 @@ public final class SaddleNeoForgeClientMod {
             try {
                 bridgeServer = BridgeServer.start(registry, 0, sessionPath);
                 keyHoldTracker = tracker;
+                tickWaiter = waiter;
                 LOGGER.info(
                     "Saddle client bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {}, failedExtensions: {})",
                     bridgeServer.port(),
@@ -90,9 +97,16 @@ public final class SaddleNeoForgeClientMod {
         if (keyHoldTracker != null) {
             keyHoldTracker.tick();
         }
+        if (tickWaiter != null) {
+            tickWaiter.onTick();
+        }
     }
 
     private void onGameShuttingDown(GameShuttingDownEvent event) {
+        if (tickWaiter != null) {
+            tickWaiter.cancelAll("Client shutting down");
+            tickWaiter = null;
+        }
         if (keyHoldTracker != null) {
             keyHoldTracker.releaseAll();
             keyHoldTracker = null;

@@ -13,6 +13,7 @@ var expectedStandardTools = []string{
 	"server.status",
 	"server.command",
 	"server.logs",
+	"server.wait_ticks",
 	"player.spawn",
 	"player.list",
 	"player.state",
@@ -144,6 +145,16 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("server.logs moved the cursor backwards: %v < %v", nextLogs["lastSeq"], cursor)
 	}
 	callExpectErr("server.logs", `{"limit":0}`, "invalid_args")
+
+	// server.wait_ticks contract: advances requested ticks without blocking the server thread.
+	waitRes := callOK("server.wait_ticks", `{"ticks":5}`)
+	if int(waitRes["waitedTicks"].(float64)) != 5 {
+		t.Fatalf("expected waitedTicks=5, got %v", waitRes)
+	}
+	if waitRes["endTick"].(float64) <= waitRes["startTick"].(float64) {
+		t.Fatalf("expected endTick > startTick, got %v", waitRes)
+	}
+	callExpectErr("server.wait_ticks", `{"ticks":0}`, "invalid_args")
 
 	// 3. player.spawn, duplicate rejection, and automatic cleanup.
 	const botA = "ContractA"

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 )
 
 func TestResolveSessionPathPriority(t *testing.T) {
@@ -178,6 +179,65 @@ func TestCLICommandsAndExitCodes(t *testing.T) {
 	code = Run([]string{"status"}, &out, noEnv, cwd)
 	if code != ExitConnError || !bytes.Contains(out.Bytes(), []byte(`"session_not_found"`)) {
 		t.Fatalf("expected ExitConnError (3) on missing session, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestCLIWaitReadyStoppedAndTimeout(t *testing.T) {
+	const token = "wait-token"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"status":"ready"}`))
+	}))
+
+	parsedURL, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(parsedURL.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sessionDir := t.TempDir()
+	sessionPath := filepath.Join(sessionDir, ".saddle", "session.json")
+	noEnv := func(string) string { return "" }
+	cwd := func() (string, error) { return sessionDir, nil }
+
+	// wait ready succeeds once session.json appears.
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		_ = os.MkdirAll(filepath.Dir(sessionPath), 0o755)
+		raw, _ := json.Marshal(Session{Host: "127.0.0.1", Port: port, Token: token})
+		_ = os.WriteFile(sessionPath, raw, 0o600)
+	}()
+
+	var out bytes.Buffer
+	code := Run([]string{"--timeout", "2s", "wait", "ready", "--interval", "20ms"}, &out, noEnv, cwd)
+	if code != ExitOK || !bytes.Contains(out.Bytes(), []byte(`"state":"ready"`)) {
+		t.Fatalf("wait ready failed: code=%d out=%s", code, out.String())
+	}
+
+	// wait stopped times out while the server is still alive.
+	out.Reset()
+	code = Run([]string{"--timeout", "80ms", "wait", "stopped", "--interval", "20ms"}, &out, noEnv, cwd)
+	if code != ExitConnError || !bytes.Contains(out.Bytes(), []byte(`"wait_timeout"`)) {
+		t.Fatalf("expected wait_timeout, got code=%d out=%s", code, out.String())
+	}
+
+	// wait stopped succeeds once session.json is removed and server closes.
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		server.Close()
+		_ = os.Remove(sessionPath)
+	}()
+	out.Reset()
+	code = Run([]string{"--timeout", "2s", "wait", "stopped", "--interval", "20ms"}, &out, noEnv, cwd)
+	if code != ExitOK || !bytes.Contains(out.Bytes(), []byte(`"state":"stopped"`)) {
+		t.Fatalf("wait stopped failed: code=%d out=%s", code, out.String())
 	}
 }
 

@@ -46,7 +46,7 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 
 	rest := fs.Args()
 	if len(rest) == 0 {
-		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--client] [--session path] [--timeout 15s] <status|tools|call>")
+		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--client] [--session path] [--timeout 15s] <status|tools|call|wait>")
 	}
 
 	cmd := rest[0]
@@ -65,8 +65,10 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 		return callBridge(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, http.MethodGet, "/tools", nil)
 	case "call":
 		return runCall(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, cmdArgs)
+	case "wait":
+		return runWait(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, cmdArgs)
 	default:
-		return writeError(out, ExitUsageError, "unknown_command", fmt.Sprintf("unknown command %q; expected status, tools, or call", cmd))
+		return writeError(out, ExitUsageError, "unknown_command", fmt.Sprintf("unknown command %q; expected status, tools, call, or wait", cmd))
 	}
 }
 
@@ -112,6 +114,91 @@ func runCall(
 	}
 
 	return callBridge(out, sessionFlag, clientTarget, timeout, getenv, getwd, http.MethodPost, "/call", payload)
+}
+
+func runWait(
+	out io.Writer,
+	sessionFlag string,
+	clientTarget bool,
+	timeout time.Duration,
+	getenv func(string) string,
+	getwd func() (string, error),
+	args []string,
+) int {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return writeError(out, ExitUsageError, "invalid_args", "usage: saddle [--client] [--timeout 30s] wait <ready|stopped> [--interval 250ms]")
+	}
+	targetState := args[0]
+	if targetState != "ready" && targetState != "stopped" {
+		return writeError(out, ExitUsageError, "invalid_args", fmt.Sprintf("unknown wait target %q; expected ready or stopped", targetState))
+	}
+
+	waitFlags := flag.NewFlagSet("wait", flag.ContinueOnError)
+	waitFlags.SetOutput(io.Discard)
+	intervalFlag := waitFlags.Duration("interval", 250*time.Millisecond, "poll interval")
+	if err := waitFlags.Parse(args[1:]); err != nil {
+		return writeError(out, ExitUsageError, "invalid_args", err.Error())
+	}
+	if waitFlags.NArg() != 0 {
+		return writeError(out, ExitUsageError, "invalid_args", "unexpected extra arguments after wait target")
+	}
+	if *intervalFlag <= 0 {
+		return writeError(out, ExitUsageError, "invalid_args", "interval must be positive")
+	}
+
+	start := time.Now()
+	deadline := start.Add(timeout)
+	probeTimeout := 2 * time.Second
+	if timeout < probeTimeout {
+		probeTimeout = timeout
+	}
+
+	for {
+		reached := false
+		if targetState == "ready" {
+			if sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd); err == nil {
+				if session, err := LoadSession(sessionPath); err == nil {
+					if status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil); err == nil && status >= 200 && status < 300 {
+						reached = true
+					}
+				}
+			}
+		} else {
+			sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd)
+			if err != nil {
+				reached = true
+			} else if session, err := LoadSession(sessionPath); err != nil {
+				reached = true
+			} else if status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil); err != nil || status < 200 || status >= 300 {
+				reached = true
+			}
+		}
+
+		if reached {
+			raw, _ := json.Marshal(struct {
+				OK       bool   `json:"ok"`
+				State    string `json:"state"`
+				WaitedMs int64  `json:"waitedMs"`
+			}{
+				OK:       true,
+				State:    targetState,
+				WaitedMs: time.Since(start).Milliseconds(),
+			})
+			fmt.Fprintln(out, string(raw))
+			return ExitOK
+		}
+
+		if time.Now().After(deadline) {
+			return writeError(out, ExitConnError, "wait_timeout", fmt.Sprintf("timed out after %s waiting for bridge to be %s", timeout, targetState))
+		}
+		sleepDur := *intervalFlag
+		if remaining := time.Until(deadline); remaining < sleepDur {
+			sleepDur = remaining
+		}
+		if sleepDur > 0 {
+			time.Sleep(sleepDur)
+		}
+	}
 }
 
 func callBridge(

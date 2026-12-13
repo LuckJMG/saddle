@@ -9,6 +9,7 @@ public final class StandardTools {
     public static final String SERVER_STATUS = "server.status";
     public static final String SERVER_COMMAND = "server.command";
     public static final String SERVER_LOGS = "server.logs";
+    public static final String SERVER_WAIT_TICKS = "server.wait_ticks";
 
     public static final String PLAYER_SPAWN = "player.spawn";
     public static final String PLAYER_LIST = "player.list";
@@ -41,6 +42,7 @@ public final class StandardTools {
     public static final String CLIENT_SCREEN_ACTION = "client.screen_action";
     public static final String CLIENT_QUIT = "client.quit";
     public static final String CLIENT_LOGS = "client.logs";
+    public static final String CLIENT_WAIT_TICKS = "client.wait_ticks";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";
@@ -50,4 +52,5 @@ public final class StandardTools {
     public static final String ERR_ENTITY_NOT_FOUND = "entity_not_found";
     public static final String ERR_KEYBIND_NOT_FOUND = "keybind_not_found";
     public static final String ERR_NO_SCREEN = "no_screen";
+    public static final String ERR_WAIT_TIMEOUT = "wait_timeout";
 }

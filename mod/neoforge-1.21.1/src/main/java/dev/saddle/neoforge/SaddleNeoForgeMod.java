@@ -7,7 +7,9 @@ import dev.saddle.core.ExtensionLoadReport;
 import dev.saddle.core.LogCapture;
 import dev.saddle.core.LogsTool;
 import dev.saddle.core.StandardTools;
+import dev.saddle.core.TickWaiter;
 import dev.saddle.core.ToolRegistry;
+import dev.saddle.core.WaitTicksTool;
 import java.io.IOException;
 import java.nio.file.Path;
 import net.minecraft.server.MinecraftServer;
@@ -25,6 +27,7 @@ public final class SaddleNeoForgeMod {
 
     private BridgeServer bridgeServer;
     private SimulatedPlayerManager playerManager;
+    private TickWaiter tickWaiter;
 
     public SaddleNeoForgeMod() {
         if (BridgeActivation.isEnabled()) {
@@ -45,10 +48,12 @@ public final class SaddleNeoForgeMod {
         MinecraftServer server = event.getServer();
         ServerThreadRunner runner = new ServerThreadRunner(server, ServerThreadRunner.DEFAULT_TIMEOUT);
         SimulatedPlayerManager manager = new SimulatedPlayerManager();
+        TickWaiter waiter = new TickWaiter();
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
         registry.register(new ServerCommandTool(runner));
         registry.register(new LogsTool(StandardTools.SERVER_LOGS, LogCapture.install()));
+        registry.register(new WaitTicksTool(StandardTools.SERVER_WAIT_TICKS, waiter));
         PlayerTools.registerAll(registry, runner, manager);
         WorldActionTools.registerAll(registry, runner, manager);
         InventoryCombatTools.registerAll(registry, runner, manager);
@@ -69,6 +74,7 @@ public final class SaddleNeoForgeMod {
         try {
             bridgeServer = BridgeServer.start(registry, 0, sessionPath);
             playerManager = manager;
+            tickWaiter = waiter;
             LOGGER.info(
                 "Saddle bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {}, failedExtensions: {})",
                 bridgeServer.port(),
@@ -86,9 +92,16 @@ public final class SaddleNeoForgeMod {
         if (playerManager != null) {
             playerManager.tick();
         }
+        if (tickWaiter != null) {
+            tickWaiter.onTick();
+        }
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
+        if (tickWaiter != null) {
+            tickWaiter.cancelAll("Server stopping");
+            tickWaiter = null;
+        }
         if (playerManager != null) {
             playerManager.despawnAll();
             playerManager = null;
