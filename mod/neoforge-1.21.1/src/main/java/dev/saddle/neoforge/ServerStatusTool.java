@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
 import dev.saddle.core.ToolException;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +23,7 @@ public final class ServerStatusTool implements SaddleTool {
 
     @Override
     public String name() {
-        return "server.status";
+        return StandardTools.SERVER_STATUS;
     }
 
     @Override

@@ -4,9 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
-import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -21,8 +22,6 @@ import net.minecraft.world.item.ItemStack;
  * supporting both opened block/machine menus and the player's own InventoryMenu.
  */
 final class ContainerTools {
-    static final int OUTSIDE_SLOT = -999;
-
     private ContainerTools() {}
 
     static void registerAll(ToolRegistry registry, ServerThreadRunner runner, SimulatedPlayerManager manager) {
@@ -33,52 +32,6 @@ final class ContainerTools {
         registry.register(new ContainerStateTool(runner, manager));
         registry.register(new ContainerClickTool(runner, manager));
         registry.register(new ContainerCloseTool(runner, manager));
-    }
-
-    /**
-     * Pure-Java validators with no Minecraft class dependencies for fast JUnit 5 testing.
-     */
-    static final class Helpers {
-        private Helpers() {}
-
-        static String parseClickTypeName(String raw) throws ToolException {
-            if (raw == null) {
-                return "pickup";
-            }
-            String normalized = raw.toLowerCase(Locale.ROOT);
-            return switch (normalized) {
-                case "pickup", "quick_move", "swap", "throw", "pickup_all" -> normalized;
-                default -> throw new ToolException(
-                    "invalid_args",
-                    "Argument 'clickType' must be one of pickup, quick_move, swap, throw, pickup_all"
-                );
-            };
-        }
-
-        static void validateSlotAndButton(int slot, int button, String clickType, int slotCount) throws ToolException {
-            boolean outsideAllowed = "pickup".equals(clickType) || "throw".equals(clickType);
-            boolean validSlot = (slot >= 0 && slot < slotCount) || (outsideAllowed && slot == OUTSIDE_SLOT);
-            if (!validSlot) {
-                throw new ToolException(
-                    "invalid_args",
-                    "Slot " + slot + " is out of range for container with " + slotCount + " slots"
-                );
-            }
-            if ("swap".equals(clickType)) {
-                boolean validSwapButton = (button >= 0 && button <= 8) || button == 40;
-                if (!validSwapButton) {
-                    throw new ToolException(
-                        "invalid_args",
-                        "For clickType 'swap', button must be 0 to 8 (hotbar) or 40 (offhand)"
-                    );
-                }
-            } else if (button < 0 || button > 2) {
-                throw new ToolException(
-                    "invalid_args",
-                    "Argument 'button' must be 0, 1, or 2 for clickType '" + clickType + "'"
-                );
-            }
-        }
     }
 
     private static final class ContainerStateTool implements SaddleTool {
@@ -92,7 +45,7 @@ final class ContainerTools {
 
         @Override
         public String name() {
-            return "container.state";
+            return StandardTools.CONTAINER_STATE;
         }
 
         @Override
@@ -102,8 +55,8 @@ final class ContainerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            boolean includeEmpty = WorldActionTools.Helpers.optionalBoolean(args, "includeEmpty", false);
+            String name = ToolArgs.requireString(args, "name");
+            boolean includeEmpty = ToolArgs.optionalBoolean(args, "includeEmpty", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -146,7 +99,7 @@ final class ContainerTools {
 
         @Override
         public String name() {
-            return "container.click";
+            return StandardTools.CONTAINER_CLICK;
         }
 
         @Override
@@ -156,16 +109,16 @@ final class ContainerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            int slot = WorldActionTools.Helpers.requireInt(args, "slot");
-            Integer rawButton = WorldActionTools.Helpers.optionalInt(args, "button");
+            String name = ToolArgs.requireString(args, "name");
+            int slot = ToolArgs.requireInt(args, "slot");
+            Integer rawButton = ToolArgs.optionalInt(args, "button");
             int button = rawButton != null ? rawButton : 0;
-            String clickTypeName = Helpers.parseClickTypeName(PlayerTools.optionalString(args, "clickType"));
+            String clickTypeName = ToolArgs.parseClickTypeName(ToolArgs.optionalString(args, "clickType"));
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 AbstractContainerMenu menu = player.containerMenu;
-                Helpers.validateSlotAndButton(slot, button, clickTypeName, menu.slots.size());
+                ToolArgs.validateContainerSlotAndButton(slot, button, clickTypeName, menu.slots.size());
 
                 menu.clicked(slot, button, toClickType(clickTypeName), player);
                 menu.broadcastChanges();
@@ -196,7 +149,7 @@ final class ContainerTools {
 
         @Override
         public String name() {
-            return "container.close";
+            return StandardTools.CONTAINER_CLOSE;
         }
 
         @Override
@@ -206,7 +159,7 @@ final class ContainerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
+            String name = ToolArgs.requireString(args, "name");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);

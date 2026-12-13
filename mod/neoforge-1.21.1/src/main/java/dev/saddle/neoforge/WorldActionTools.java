@@ -4,10 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,143 +48,6 @@ final class WorldActionTools {
         registry.register(new NearbyTool(runner, manager));
     }
 
-    /**
-     * Pure-Java argument validation and angle helpers with no Minecraft class dependencies
-     * so unit tests can exercise them without bootstrapping the game.
-     */
-    static final class Helpers {
-        private Helpers() {}
-
-        record Rotation(float yaw, float pitch) {}
-
-        static Rotation computeLookAt(
-            double eyeX,
-            double eyeY,
-            double eyeZ,
-            double targetX,
-            double targetY,
-            double targetZ
-        ) {
-            double dx = targetX - eyeX;
-            double dy = targetY - eyeY;
-            double dz = targetZ - eyeZ;
-            double horizontalDist = Math.sqrt(dx * dx + dz * dz);
-            float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-            float pitch = (float) (-Math.toDegrees(Math.atan2(dy, horizontalDist)));
-            return new Rotation(yaw, pitch);
-        }
-
-        static String parseHandName(String raw) throws ToolException {
-            if (raw == null) {
-                return "main";
-            }
-            String normalized = raw.toLowerCase(Locale.ROOT);
-            if ("main".equals(normalized) || "off".equals(normalized)) {
-                return normalized;
-            }
-            throw new ToolException("invalid_args", "Argument 'hand' must be 'main' or 'off'");
-        }
-
-        static String parseFaceName(String raw) throws ToolException {
-            if (raw == null) {
-                return "up";
-            }
-            String normalized = raw.toLowerCase(Locale.ROOT);
-            return switch (normalized) {
-                case "down", "up", "north", "south", "west", "east" -> normalized;
-                default -> throw new ToolException(
-                    "invalid_args",
-                    "Argument 'face' must be one of down, up, north, south, west, east"
-                );
-            };
-        }
-
-        static int parseBoundedInt(JsonObject args, String key, int defaultValue, int min, int max)
-            throws ToolException {
-            Integer parsed = optionalInt(args, key);
-            int value = parsed != null ? parsed : defaultValue;
-            if (value < min || value > max) {
-                throw new ToolException(
-                    "invalid_args",
-                    "Argument '" + key + "' must be between " + min + " and " + max
-                );
-            }
-            return value;
-        }
-
-        static int requireInt(JsonObject args, String key) throws ToolException {
-            Integer value = optionalInt(args, key);
-            if (value == null) {
-                throw new ToolException("invalid_args", "Missing required integer argument '" + key + "'");
-            }
-            return value;
-        }
-
-        static Integer optionalInt(JsonObject args, String key) throws ToolException {
-            if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-                return null;
-            }
-            JsonElement element = args.get(key);
-            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
-                throw new ToolException("invalid_args", "Argument '" + key + "' must be an integer");
-            }
-            double raw = element.getAsDouble();
-            if (!Double.isFinite(raw) || raw != Math.rint(raw) || raw < Integer.MIN_VALUE || raw > Integer.MAX_VALUE) {
-                throw new ToolException("invalid_args", "Argument '" + key + "' must be an integer");
-            }
-            return (int) raw;
-        }
-
-        static Integer parseOptionalBoundedInt(JsonObject args, String key, int min, int max) throws ToolException {
-            Integer value = optionalInt(args, key);
-            if (value == null) {
-                return null;
-            }
-            if (value < min || value > max) {
-                throw new ToolException(
-                    "invalid_args",
-                    "Argument '" + key + "' must be between " + min + " and " + max
-                );
-            }
-            return value;
-        }
-
-        static Boolean optionalNullableBoolean(JsonObject args, String key) throws ToolException {
-            if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-                return null;
-            }
-            JsonElement element = args.get(key);
-            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
-                throw new ToolException("invalid_args", "Argument '" + key + "' must be a boolean");
-            }
-            return element.getAsBoolean();
-        }
-
-        static boolean optionalBoolean(JsonObject args, String key, boolean defaultValue) throws ToolException {
-            Boolean parsed = optionalNullableBoolean(args, key);
-            return parsed != null ? parsed : defaultValue;
-        }
-
-        static double requireDouble(JsonObject args, String key) throws ToolException {
-            Double value = PlayerTools.optionalDouble(args, key);
-            if (value == null) {
-                throw new ToolException("invalid_args", "Missing required number argument '" + key + "'");
-            }
-            return value;
-        }
-
-        static JsonObject optionalObject(JsonObject args, String key) throws ToolException {
-            if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-                return null;
-            }
-            JsonElement element = args.get(key);
-            if (!element.isJsonObject()) {
-                throw new ToolException("invalid_args", "Argument '" + key + "' must be a JSON object");
-            }
-            return element.getAsJsonObject();
-        }
-    }
-
     private static final class MoveTool implements SaddleTool {
         private final ServerThreadRunner runner;
         private final SimulatedPlayerManager manager;
@@ -195,7 +59,7 @@ final class WorldActionTools {
 
         @Override
         public String name() {
-            return "player.move";
+            return StandardTools.PLAYER_MOVE;
         }
 
         @Override
@@ -205,18 +69,18 @@ final class WorldActionTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            String dimension = PlayerTools.optionalString(args, "dimension");
-            Double x = PlayerTools.optionalDouble(args, "x");
-            Double y = PlayerTools.optionalDouble(args, "y");
-            Double z = PlayerTools.optionalDouble(args, "z");
-            Double yaw = PlayerTools.optionalDouble(args, "yaw");
-            Double pitch = PlayerTools.optionalDouble(args, "pitch");
-            Boolean sneaking = Helpers.optionalNullableBoolean(args, "sneaking");
-            JsonObject lookAt = Helpers.optionalObject(args, "lookAt");
-            Double lookX = lookAt != null ? Helpers.requireDouble(lookAt, "x") : null;
-            Double lookY = lookAt != null ? Helpers.requireDouble(lookAt, "y") : null;
-            Double lookZ = lookAt != null ? Helpers.requireDouble(lookAt, "z") : null;
+            String name = ToolArgs.requireString(args, "name");
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            Double x = ToolArgs.optionalDouble(args, "x");
+            Double y = ToolArgs.optionalDouble(args, "y");
+            Double z = ToolArgs.optionalDouble(args, "z");
+            Double yaw = ToolArgs.optionalDouble(args, "yaw");
+            Double pitch = ToolArgs.optionalDouble(args, "pitch");
+            Boolean sneaking = ToolArgs.optionalNullableBoolean(args, "sneaking");
+            JsonObject lookAt = ToolArgs.optionalObject(args, "lookAt");
+            Double lookX = lookAt != null ? ToolArgs.requireDouble(lookAt, "x") : null;
+            Double lookY = lookAt != null ? ToolArgs.requireDouble(lookAt, "y") : null;
+            Double lookZ = lookAt != null ? ToolArgs.requireDouble(lookAt, "z") : null;
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -232,7 +96,7 @@ final class WorldActionTools {
                 float targetPitch = pitch != null ? pitch.floatValue() : player.getXRot();
                 if (lookAt != null) {
                     double eyeY = targetY + player.getEyeHeight();
-                    Helpers.Rotation rotation = Helpers.computeLookAt(targetX, eyeY, targetZ, lookX, lookY, lookZ);
+                    ToolArgs.LookRotation rotation = ToolArgs.computeLookAt(targetX, eyeY, targetZ, lookX, lookY, lookZ);
                     targetYaw = rotation.yaw();
                     targetPitch = rotation.pitch();
                 }
@@ -268,7 +132,7 @@ final class WorldActionTools {
 
         @Override
         public String name() {
-            return "player.interact_block";
+            return StandardTools.PLAYER_INTERACT_BLOCK;
         }
 
         @Override
@@ -278,13 +142,13 @@ final class WorldActionTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            int x = Helpers.requireInt(args, "x");
-            int y = Helpers.requireInt(args, "y");
-            int z = Helpers.requireInt(args, "z");
-            String faceName = Helpers.parseFaceName(PlayerTools.optionalString(args, "face"));
-            String handName = Helpers.parseHandName(PlayerTools.optionalString(args, "hand"));
-            Boolean sneakingOverride = Helpers.optionalNullableBoolean(args, "sneaking");
+            String name = ToolArgs.requireString(args, "name");
+            int x = ToolArgs.requireInt(args, "x");
+            int y = ToolArgs.requireInt(args, "y");
+            int z = ToolArgs.requireInt(args, "z");
+            String faceName = ToolArgs.parseFaceName(ToolArgs.optionalString(args, "face"));
+            String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
+            Boolean sneakingOverride = ToolArgs.optionalNullableBoolean(args, "sneaking");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -350,7 +214,7 @@ final class WorldActionTools {
 
         @Override
         public String name() {
-            return "player.use_item";
+            return StandardTools.PLAYER_USE_ITEM;
         }
 
         @Override
@@ -360,13 +224,16 @@ final class WorldActionTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            String handName = Helpers.parseHandName(PlayerTools.optionalString(args, "hand"));
-            Boolean sneakingOverride = Helpers.optionalNullableBoolean(args, "sneaking");
-            Integer holdTicks = Helpers.parseOptionalBoundedInt(args, "holdTicks", MIN_HOLD_TICKS, MAX_HOLD_TICKS);
-            boolean release = Helpers.optionalBoolean(args, "release", false);
+            String name = ToolArgs.requireString(args, "name");
+            String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
+            Boolean sneakingOverride = ToolArgs.optionalNullableBoolean(args, "sneaking");
+            Integer holdTicks = ToolArgs.parseOptionalBoundedInt(args, "holdTicks", MIN_HOLD_TICKS, MAX_HOLD_TICKS);
+            boolean release = ToolArgs.optionalBoolean(args, "release", false);
             if (release && holdTicks != null) {
-                throw new ToolException("invalid_args", "Cannot combine 'release: true' with 'holdTicks'");
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Cannot combine 'release: true' with 'holdTicks'"
+                );
             }
 
             return runner.run(server -> {
@@ -445,7 +312,7 @@ final class WorldActionTools {
 
         @Override
         public String name() {
-            return "world.nearby";
+            return StandardTools.WORLD_NEARBY;
         }
 
         @Override
@@ -455,18 +322,18 @@ final class WorldActionTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String playerName = PlayerTools.optionalString(args, "player");
-            String dimension = PlayerTools.optionalString(args, "dimension");
-            Double x = PlayerTools.optionalDouble(args, "x");
-            Double y = PlayerTools.optionalDouble(args, "y");
-            Double z = PlayerTools.optionalDouble(args, "z");
+            String playerName = ToolArgs.optionalString(args, "player");
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            Double x = ToolArgs.optionalDouble(args, "x");
+            Double y = ToolArgs.optionalDouble(args, "y");
+            Double z = ToolArgs.optionalDouble(args, "z");
             if (playerName == null && (x == null || y == null || z == null)) {
-                throw new ToolException("invalid_args", "Provide either 'player' or all of 'x', 'y', 'z'");
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Provide either 'player' or all of 'x', 'y', 'z'");
             }
-            int radius = Helpers.parseBoundedInt(args, "radius", DEFAULT_RADIUS, 1, MAX_RADIUS);
-            boolean includeBlocks = Helpers.optionalBoolean(args, "includeBlocks", true);
-            boolean includeEntities = Helpers.optionalBoolean(args, "includeEntities", true);
-            int maxBlocks = Helpers.parseBoundedInt(args, "maxBlocks", DEFAULT_MAX_BLOCKS, 1, MAX_BLOCKS_LIMIT);
+            int radius = ToolArgs.parseBoundedInt(args, "radius", DEFAULT_RADIUS, 1, MAX_RADIUS);
+            boolean includeBlocks = ToolArgs.optionalBoolean(args, "includeBlocks", true);
+            boolean includeEntities = ToolArgs.optionalBoolean(args, "includeEntities", true);
+            int maxBlocks = ToolArgs.parseBoundedInt(args, "maxBlocks", DEFAULT_MAX_BLOCKS, 1, MAX_BLOCKS_LIMIT);
 
             return runner.run(server -> {
                 ServerLevel level;

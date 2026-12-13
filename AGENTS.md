@@ -5,8 +5,8 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 ## Repository layout
 
 - `cli`: Go CLI (`dev.saddle/cli`, standard library only) with `status`, `tools`, and `call` commands, `session.json` discovery, loopback validation, uniform JSON output, and structured exit codes.
-- `mod/core`: pure-Java core module (Java 21) with the `SaddleTool` and `SaddleExtension` APIs, `ToolRegistry` allowlist, opt-in `BridgeActivation` guard, `SessionFile`, and loopback HTTP+JSON `BridgeServer`.
-- `mod/neoforge-1.21.1`: NeoForge 21.1.84 / Minecraft 1.21.1 adapter with `SaddleNeoForgeMod`, `ServerThreadRunner`, `ServerStatusTool` (`server.status`), `MessageBuffer`, `SimulatedPlayerConnection`, `SimulatedPlayerManager`, `PlayerTools` (`player.spawn`, `player.list`, `player.state`, `player.messages`, `player.despawn`), `WorldActionTools` (`player.move`, `player.interact_block`, `player.use_item`, `world.nearby`), `InventoryCombatTools` (`player.select_slot`, `player.drop_item`, `player.attack_entity`, `player.interact_entity`, `player.break_block`), and `ContainerTools` (`container.state`, `container.click`, `container.close`).
+- `mod/core`: pure-Java core module (Java 21) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` allowlist, opt-in `BridgeActivation` guard, `SessionFile`, loopback HTTP+JSON `BridgeServer`, `StandardTools`, `ToolArgs`, and `MessageBuffer`.
+- `mod/neoforge-1.21.1`: NeoForge 21.1.84 / Minecraft 1.21.1 adapter with `SaddleNeoForgeMod`, `ServerThreadRunner`, `ServerStatusTool` (`server.status`), `SimulatedPlayerConnection`, `SimulatedPlayerManager`, `PlayerTools` (`player.spawn`, `player.list`, `player.state`, `player.messages`, `player.despawn`), `WorldActionTools` (`player.move`, `player.interact_block`, `player.use_item`, `world.nearby`), `InventoryCombatTools` (`player.select_slot`, `player.drop_item`, `player.attack_entity`, `player.interact_entity`, `player.break_block`), and `ContainerTools` (`container.state`, `container.click`, `container.close`).
 
 ## Build and test commands
 

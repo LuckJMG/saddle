@@ -2,18 +2,18 @@ package dev.saddle.neoforge;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.saddle.core.MessageBuffer;
 import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
- * Registers lifecycle and inspection tools for simulated players.
+ * Registers lifecycle, state, and message inspection tools for simulated players.
  */
 final class PlayerTools {
-    private static final Pattern VALID_PLAYER_NAME = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
-
     private PlayerTools() {}
 
     static void registerAll(ToolRegistry registry, ServerThreadRunner runner, SimulatedPlayerManager manager) {
@@ -39,7 +39,7 @@ final class PlayerTools {
 
         @Override
         public String name() {
-            return "player.spawn";
+            return StandardTools.PLAYER_SPAWN;
         }
 
         @Override
@@ -49,12 +49,12 @@ final class PlayerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = validatePlayerName(requireString(args, "name"));
-            String dimension = optionalString(args, "dimension");
-            Double x = optionalDouble(args, "x");
-            Double y = optionalDouble(args, "y");
-            Double z = optionalDouble(args, "z");
-            String gameMode = optionalString(args, "gameMode");
+            String name = ToolArgs.validatePlayerName(ToolArgs.requireString(args, "name"));
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            Double x = ToolArgs.optionalDouble(args, "x");
+            Double y = ToolArgs.optionalDouble(args, "y");
+            Double z = ToolArgs.optionalDouble(args, "z");
+            String gameMode = ToolArgs.optionalString(args, "gameMode");
             return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode));
         }
     }
@@ -70,7 +70,7 @@ final class PlayerTools {
 
         @Override
         public String name() {
-            return "player.list";
+            return StandardTools.PLAYER_LIST;
         }
 
         @Override
@@ -95,7 +95,7 @@ final class PlayerTools {
 
         @Override
         public String name() {
-            return "player.state";
+            return StandardTools.PLAYER_STATE;
         }
 
         @Override
@@ -105,7 +105,7 @@ final class PlayerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = requireString(args, "name");
+            String name = ToolArgs.requireString(args, "name");
             return runner.run(server -> manager.state(name));
         }
     }
@@ -124,7 +124,7 @@ final class PlayerTools {
 
         @Override
         public String name() {
-            return "player.messages";
+            return StandardTools.PLAYER_MESSAGES;
         }
 
         @Override
@@ -134,10 +134,10 @@ final class PlayerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = requireString(args, "name");
-            int sinceSeq = WorldActionTools.Helpers.parseBoundedInt(args, "sinceSeq", 0, 0, Integer.MAX_VALUE);
-            int limit = WorldActionTools.Helpers.parseBoundedInt(args, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT);
-            boolean clear = WorldActionTools.Helpers.optionalBoolean(args, "clear", false);
+            String name = ToolArgs.requireString(args, "name");
+            int sinceSeq = ToolArgs.parseBoundedInt(args, "sinceSeq", 0, 0, Integer.MAX_VALUE);
+            int limit = ToolArgs.parseBoundedInt(args, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT);
+            boolean clear = ToolArgs.optionalBoolean(args, "clear", false);
             return runner.run(server -> manager.messages(name, sinceSeq, limit, clear));
         }
     }
@@ -153,7 +153,7 @@ final class PlayerTools {
 
         @Override
         public String name() {
-            return "player.despawn";
+            return StandardTools.PLAYER_DESPAWN;
         }
 
         @Override
@@ -163,52 +163,8 @@ final class PlayerTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = requireString(args, "name");
+            String name = ToolArgs.requireString(args, "name");
             return runner.run(server -> manager.despawn(name));
         }
-    }
-
-    static String validatePlayerName(String name) throws ToolException {
-        if (name == null || !VALID_PLAYER_NAME.matcher(name).matches()) {
-            throw new ToolException(
-                "invalid_args",
-                "Player 'name' must be 1 to 16 characters using letters, digits, or underscores"
-            );
-        }
-        return name;
-    }
-
-    static String requireString(JsonObject args, String key) throws ToolException {
-        String value = optionalString(args, key);
-        if (value == null || value.isBlank()) {
-            throw new ToolException("invalid_args", "Missing required string argument '" + key + "'");
-        }
-        return value;
-    }
-
-    static String optionalString(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-            return null;
-        }
-        JsonElement element = args.get(key);
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
-            throw new ToolException("invalid_args", "Argument '" + key + "' must be a string");
-        }
-        return element.getAsString();
-    }
-
-    static Double optionalDouble(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-            return null;
-        }
-        JsonElement element = args.get(key);
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
-            throw new ToolException("invalid_args", "Argument '" + key + "' must be a number");
-        }
-        double value = element.getAsDouble();
-        if (!Double.isFinite(value)) {
-            throw new ToolException("invalid_args", "Argument '" + key + "' must be a finite number");
-        }
-        return value;
     }
 }

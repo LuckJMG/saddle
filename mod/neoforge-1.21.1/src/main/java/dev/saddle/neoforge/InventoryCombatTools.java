@@ -3,6 +3,8 @@ package dev.saddle.neoforge;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.Objects;
@@ -22,9 +24,6 @@ import net.minecraft.world.level.block.state.BlockState;
  * covering actions that Minecraft server console commands cannot perform.
  */
 final class InventoryCombatTools {
-    static final int HOTBAR_MIN = 0;
-    static final int HOTBAR_MAX = 8;
-
     private InventoryCombatTools() {}
 
     static void registerAll(ToolRegistry registry, ServerThreadRunner runner, SimulatedPlayerManager manager) {
@@ -39,33 +38,6 @@ final class InventoryCombatTools {
         registry.register(new BreakBlockTool(runner, manager));
     }
 
-    /**
-     * Pure-Java validators with no Minecraft class dependencies for fast JUnit 5 testing.
-     */
-    static final class Helpers {
-        private Helpers() {}
-
-        static int requireHotbarSlot(JsonObject args, String key) throws ToolException {
-            int slot = WorldActionTools.Helpers.requireInt(args, key);
-            if (slot < HOTBAR_MIN || slot > HOTBAR_MAX) {
-                throw new ToolException(
-                    "invalid_args",
-                    "Argument '" + key + "' must be between " + HOTBAR_MIN + " and " + HOTBAR_MAX
-                );
-            }
-            return slot;
-        }
-
-        static UUID requireUuid(JsonObject args, String key) throws ToolException {
-            String raw = PlayerTools.requireString(args, key);
-            try {
-                return UUID.fromString(raw);
-            } catch (IllegalArgumentException e) {
-                throw new ToolException("invalid_args", "Argument '" + key + "' must be a valid UUID");
-            }
-        }
-    }
-
     private static final class SelectSlotTool implements SaddleTool {
         private final ServerThreadRunner runner;
         private final SimulatedPlayerManager manager;
@@ -77,7 +49,7 @@ final class InventoryCombatTools {
 
         @Override
         public String name() {
-            return "player.select_slot";
+            return StandardTools.PLAYER_SELECT_SLOT;
         }
 
         @Override
@@ -87,8 +59,8 @@ final class InventoryCombatTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            int slot = Helpers.requireHotbarSlot(args, "slot");
+            String name = ToolArgs.requireString(args, "name");
+            int slot = ToolArgs.requireHotbarSlot(args, "slot");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -116,7 +88,7 @@ final class InventoryCombatTools {
 
         @Override
         public String name() {
-            return "player.drop_item";
+            return StandardTools.PLAYER_DROP_ITEM;
         }
 
         @Override
@@ -126,8 +98,8 @@ final class InventoryCombatTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            boolean dropAll = WorldActionTools.Helpers.optionalBoolean(args, "all", false);
+            String name = ToolArgs.requireString(args, "name");
+            boolean dropAll = ToolArgs.optionalBoolean(args, "all", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -156,7 +128,7 @@ final class InventoryCombatTools {
 
         @Override
         public String name() {
-            return "player.attack_entity";
+            return StandardTools.PLAYER_ATTACK_ENTITY;
         }
 
         @Override
@@ -166,8 +138,8 @@ final class InventoryCombatTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            UUID targetUuid = Helpers.requireUuid(args, "uuid");
+            String name = ToolArgs.requireString(args, "name");
+            UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -201,7 +173,7 @@ final class InventoryCombatTools {
 
         @Override
         public String name() {
-            return "player.interact_entity";
+            return StandardTools.PLAYER_INTERACT_ENTITY;
         }
 
         @Override
@@ -211,9 +183,9 @@ final class InventoryCombatTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            UUID targetUuid = Helpers.requireUuid(args, "uuid");
-            String handName = WorldActionTools.Helpers.parseHandName(PlayerTools.optionalString(args, "hand"));
+            String name = ToolArgs.requireString(args, "name");
+            UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
+            String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -247,7 +219,7 @@ final class InventoryCombatTools {
 
         @Override
         public String name() {
-            return "player.break_block";
+            return StandardTools.PLAYER_BREAK_BLOCK;
         }
 
         @Override
@@ -257,10 +229,10 @@ final class InventoryCombatTools {
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
-            String name = PlayerTools.requireString(args, "name");
-            int x = WorldActionTools.Helpers.requireInt(args, "x");
-            int y = WorldActionTools.Helpers.requireInt(args, "y");
-            int z = WorldActionTools.Helpers.requireInt(args, "z");
+            String name = ToolArgs.requireString(args, "name");
+            int x = ToolArgs.requireInt(args, "x");
+            int y = ToolArgs.requireInt(args, "y");
+            int z = ToolArgs.requireInt(args, "z");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -289,12 +261,12 @@ final class InventoryCombatTools {
 
     private static Entity requireTargetEntity(ServerPlayer player, UUID targetUuid) throws ToolException {
         if (player.getUUID().equals(targetUuid)) {
-            throw new ToolException("invalid_args", "A simulated player cannot target itself");
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "A simulated player cannot target itself");
         }
         Entity target = player.serverLevel().getEntity(targetUuid);
         if (target == null) {
             throw new ToolException(
-                "entity_not_found",
+                StandardTools.ERR_ENTITY_NOT_FOUND,
                 "No entity with UUID '" + targetUuid + "' in player's dimension"
             );
         }

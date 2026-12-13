@@ -1,5 +1,6 @@
 package dev.saddle.neoforge;
 
+import dev.saddle.core.MessageBuffer;
 import io.netty.channel.Channel;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.Objects;

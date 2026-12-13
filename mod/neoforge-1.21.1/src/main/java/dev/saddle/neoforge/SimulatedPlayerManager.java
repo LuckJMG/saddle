@@ -3,6 +3,9 @@ package dev.saddle.neoforge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
+import dev.saddle.core.MessageBuffer;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,11 +52,14 @@ final class SimulatedPlayerManager {
         String gameModeName
     ) throws ToolException {
         Objects.requireNonNull(server, "server");
-        PlayerTools.validatePlayerName(name);
+        ToolArgs.validatePlayerName(name);
 
         String key = normalizeKey(name);
         if (players.containsKey(key) || server.getPlayerList().getPlayerByName(name) != null) {
-            throw new ToolException("player_already_exists", "A player named '" + name + "' is already online");
+            throw new ToolException(
+                StandardTools.ERR_PLAYER_ALREADY_EXISTS,
+                "A player named '" + name + "' is already online"
+            );
         }
 
         ServerLevel targetLevel = resolveLevel(server, dimensionId);
@@ -223,11 +229,14 @@ final class SimulatedPlayerManager {
 
     private Entry requireEntry(String name) throws ToolException {
         if (name == null || name.isBlank()) {
-            throw new ToolException("invalid_args", "Missing required 'name' argument");
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Missing required 'name' argument");
         }
         Entry entry = players.get(normalizeKey(name));
         if (entry == null) {
-            throw new ToolException("player_not_found", "No active simulated player named '" + name + "'");
+            throw new ToolException(
+                StandardTools.ERR_PLAYER_NOT_FOUND,
+                "No active simulated player named '" + name + "'"
+            );
         }
         return entry;
     }
@@ -245,12 +254,12 @@ final class SimulatedPlayerManager {
         }
         ResourceLocation location = ResourceLocation.tryParse(dimensionId);
         if (location == null) {
-            throw new ToolException("invalid_dimension", "Invalid dimension ID: " + dimensionId);
+            throw new ToolException(StandardTools.ERR_INVALID_DIMENSION, "Invalid dimension ID: " + dimensionId);
         }
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, location);
         ServerLevel level = server.getLevel(key);
         if (level == null) {
-            throw new ToolException("invalid_dimension", "Dimension is not loaded: " + dimensionId);
+            throw new ToolException(StandardTools.ERR_INVALID_DIMENSION, "Dimension is not loaded: " + dimensionId);
         }
         return level;
     }
@@ -262,7 +271,7 @@ final class SimulatedPlayerManager {
         GameType type = GameType.byName(gameModeName.toLowerCase(Locale.ROOT), null);
         if (type == null) {
             throw new ToolException(
-                "invalid_game_mode",
+                StandardTools.ERR_INVALID_GAME_MODE,
                 "Unknown gameMode '" + gameModeName + "' (expected survival, creative, adventure, or spectator)"
             );
         }
