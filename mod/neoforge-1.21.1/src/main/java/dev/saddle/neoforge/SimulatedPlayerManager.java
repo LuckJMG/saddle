@@ -1,0 +1,226 @@
+package dev.saddle.neoforge;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
+import dev.saddle.core.ToolException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+
+/**
+ * Manages simulated ServerPlayer instances on the Minecraft server thread.
+ * All methods must run on the server thread.
+ */
+final class SimulatedPlayerManager {
+    private record Entry(String name, ServerPlayer player, SimulatedPlayerConnection connection) {}
+
+    private final Map<String, Entry> players = new LinkedHashMap<>();
+
+    JsonObject spawn(
+        MinecraftServer server,
+        String name,
+        String dimensionId,
+        Double x,
+        Double y,
+        Double z,
+        String gameModeName
+    ) throws ToolException {
+        Objects.requireNonNull(server, "server");
+        PlayerTools.validatePlayerName(name);
+
+        String key = normalizeKey(name);
+        if (players.containsKey(key) || server.getPlayerList().getPlayerByName(name) != null) {
+            throw new ToolException("player_already_exists", "A player named '" + name + "' is already online");
+        }
+
+        ServerLevel targetLevel = resolveLevel(server, dimensionId);
+        GameType gameType = resolveGameMode(gameModeName);
+
+        UUID uuid = UUIDUtil.createOfflinePlayerUUID(name);
+        GameProfile profile = new GameProfile(uuid, name);
+        ClientInformation clientInfo = ClientInformation.createDefault();
+        ServerPlayer player = new ServerPlayer(server, targetLevel, profile, clientInfo);
+        SimulatedPlayerConnection connection = new SimulatedPlayerConnection();
+        CommonListenerCookie cookie = new CommonListenerCookie(profile, 0, clientInfo, false, ConnectionType.NEOFORGE);
+
+        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+
+        boolean needsTeleport = dimensionId != null || x != null || y != null || z != null;
+        if (needsTeleport) {
+            double targetX = x != null ? x : targetLevel.getSharedSpawnPos().getX() + 0.5;
+            double targetY = y != null ? y : targetLevel.getSharedSpawnPos().getY();
+            double targetZ = z != null ? z : targetLevel.getSharedSpawnPos().getZ() + 0.5;
+            player.teleportTo(targetLevel, targetX, targetY, targetZ, player.getYRot(), player.getXRot());
+        }
+        player.setGameMode(gameType);
+
+        players.put(key, new Entry(name, player, connection));
+        return toSummaryJson(player);
+    }
+
+    JsonArray list() {
+        pruneDisconnected();
+        JsonArray result = new JsonArray();
+        for (Entry entry : players.values()) {
+            result.add(toSummaryJson(entry.player()));
+        }
+        return result;
+    }
+
+    JsonObject state(String name) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        ServerPlayer player = entry.player();
+
+        JsonObject result = toSummaryJson(player);
+        result.addProperty("yaw", player.getYRot());
+        result.addProperty("pitch", player.getXRot());
+        result.addProperty("health", player.getHealth());
+        result.addProperty("maxHealth", player.getMaxHealth());
+        result.addProperty("foodLevel", player.getFoodData().getFoodLevel());
+        result.addProperty("saturation", player.getFoodData().getSaturationLevel());
+        result.addProperty("isAlive", player.isAlive());
+        result.addProperty("selectedSlot", player.getInventory().selected);
+
+        JsonArray inventoryJson = new JsonArray();
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty()) {
+                JsonObject itemJson = new JsonObject();
+                itemJson.addProperty("slot", slot);
+                itemJson.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+                itemJson.addProperty("count", stack.getCount());
+                inventoryJson.add(itemJson);
+            }
+        }
+        result.add("inventory", inventoryJson);
+        return result;
+    }
+
+    JsonObject despawn(String name) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        players.remove(normalizeKey(name));
+        disconnectEntry(entry, "Despawned by Saddle");
+
+        JsonObject result = new JsonObject();
+        result.addProperty("name", entry.name());
+        result.addProperty("despawned", true);
+        return result;
+    }
+
+    void tick() {
+        if (players.isEmpty()) {
+            return;
+        }
+        List<Map.Entry<String, Entry>> snapshot = new ArrayList<>(players.entrySet());
+        for (Map.Entry<String, Entry> item : snapshot) {
+            Entry entry = item.getValue();
+            entry.connection().tick();
+            if (!entry.connection().isConnected() || entry.player().hasDisconnected()) {
+                players.remove(item.getKey());
+            }
+        }
+    }
+
+    void despawnAll() {
+        List<Entry> snapshot = new ArrayList<>(players.values());
+        players.clear();
+        for (Entry entry : snapshot) {
+            disconnectEntry(entry, "Server stopping");
+        }
+    }
+
+    private void pruneDisconnected() {
+        players.entrySet().removeIf(item -> {
+            Entry entry = item.getValue();
+            return !entry.connection().isConnected() || entry.player().hasDisconnected();
+        });
+    }
+
+    private Entry requireEntry(String name) throws ToolException {
+        if (name == null || name.isBlank()) {
+            throw new ToolException("invalid_args", "Missing required 'name' argument");
+        }
+        Entry entry = players.get(normalizeKey(name));
+        if (entry == null) {
+            throw new ToolException("player_not_found", "No active simulated player named '" + name + "'");
+        }
+        return entry;
+    }
+
+    private static void disconnectEntry(Entry entry, String reason) {
+        if (entry.connection().isConnected()) {
+            entry.player().connection.disconnect(Component.literal(reason));
+        }
+        entry.connection().handleDisconnection();
+    }
+
+    private static ServerLevel resolveLevel(MinecraftServer server, String dimensionId) throws ToolException {
+        if (dimensionId == null) {
+            return server.overworld();
+        }
+        ResourceLocation location = ResourceLocation.tryParse(dimensionId);
+        if (location == null) {
+            throw new ToolException("invalid_dimension", "Invalid dimension ID: " + dimensionId);
+        }
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, location);
+        ServerLevel level = server.getLevel(key);
+        if (level == null) {
+            throw new ToolException("invalid_dimension", "Dimension is not loaded: " + dimensionId);
+        }
+        return level;
+    }
+
+    private static GameType resolveGameMode(String gameModeName) throws ToolException {
+        if (gameModeName == null) {
+            return GameType.SURVIVAL;
+        }
+        GameType type = GameType.byName(gameModeName.toLowerCase(Locale.ROOT), null);
+        if (type == null) {
+            throw new ToolException(
+                "invalid_game_mode",
+                "Unknown gameMode '" + gameModeName + "' (expected survival, creative, adventure, or spectator)"
+            );
+        }
+        return type;
+    }
+
+    private static JsonObject toSummaryJson(ServerPlayer player) {
+        JsonObject result = new JsonObject();
+        result.addProperty("name", player.getGameProfile().getName());
+        result.addProperty("uuid", player.getUUID().toString());
+        result.addProperty("dimension", player.serverLevel().dimension().location().toString());
+        result.addProperty("x", player.getX());
+        result.addProperty("y", player.getY());
+        result.addProperty("z", player.getZ());
+        result.addProperty("gameMode", player.gameMode.getGameModeForPlayer().getName());
+        return result;
+    }
+
+    private static String normalizeKey(String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
+}

@@ -11,6 +11,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,9 +20,11 @@ public final class SaddleNeoForgeMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(SaddleNeoForgeMod.class);
 
     private BridgeServer bridgeServer;
+    private SimulatedPlayerManager playerManager;
 
     public SaddleNeoForgeMod() {
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
     }
 
@@ -33,13 +36,16 @@ public final class SaddleNeoForgeMod {
 
         MinecraftServer server = event.getServer();
         ServerThreadRunner runner = new ServerThreadRunner(server, ServerThreadRunner.DEFAULT_TIMEOUT);
+        SimulatedPlayerManager manager = new SimulatedPlayerManager();
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
+        PlayerTools.registerAll(registry, runner, manager);
         List<String> loadedExtensions = registry.loadExtensions(SaddleNeoForgeMod.class.getClassLoader());
 
         Path sessionPath = server.getServerDirectory().resolve(".saddle").resolve("session.json");
         try {
             bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+            playerManager = manager;
             LOGGER.info(
                 "Saddle bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {})",
                 bridgeServer.port(),
@@ -52,7 +58,17 @@ public final class SaddleNeoForgeMod {
         }
     }
 
+    private void onServerTick(ServerTickEvent.Post event) {
+        if (playerManager != null) {
+            playerManager.tick();
+        }
+    }
+
     private void onServerStopping(ServerStoppingEvent event) {
+        if (playerManager != null) {
+            playerManager.despawnAll();
+            playerManager = null;
+        }
         if (bridgeServer == null) {
             return;
         }
