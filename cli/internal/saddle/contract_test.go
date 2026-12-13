@@ -165,6 +165,11 @@ func TestAdapterContract(t *testing.T) {
 	if uuidB == "" || spawnB["gameMode"] != "survival" {
 		t.Fatalf("unexpected player.spawn result for %s: %v", botB, spawnB)
 	}
+	// Saved inventories and dropped stone from an earlier run would change the item counts below.
+	for _, bot := range []string{botA, botB} {
+		callOK("server.command", fmt.Sprintf(`{"command":"clear %s"}`, bot))
+		callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run kill @e[type=item,distance=..16]"}`, bot))
+	}
 
 	// 4. player.list and player.state.
 	code, listPayload := runCLI("call", "player.list")
