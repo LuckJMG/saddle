@@ -18,9 +18,9 @@ Primary: Build a good product efficiently while understanding the system and own
 Capability goal: Not specified
 
 ## Preferences
-Checkpoint frequency: Frequent
+Checkpoint frequency: Normal
 Question style: Open-ended
-Implementation style: More hands-on
+Implementation style: Agent writes code
 
 ## Strong Concepts
 No demonstrated understanding recorded yet.
