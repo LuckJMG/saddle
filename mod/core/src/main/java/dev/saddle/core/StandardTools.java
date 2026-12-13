@@ -7,6 +7,7 @@ public final class StandardTools {
     private StandardTools() {}
 
     public static final String SERVER_STATUS = "server.status";
+    public static final String SERVER_COMMAND = "server.command";
 
     public static final String PLAYER_SPAWN = "player.spawn";
     public static final String PLAYER_LIST = "player.list";

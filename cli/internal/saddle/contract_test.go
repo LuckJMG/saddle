@@ -11,6 +11,7 @@ import (
 
 var expectedStandardTools = []string{
 	"server.status",
+	"server.command",
 	"player.spawn",
 	"player.list",
 	"player.state",
@@ -108,12 +109,20 @@ func TestAdapterContract(t *testing.T) {
 		}
 	}
 
-	// 2. server.status baseline.
+	// 2. server.status and server.command baseline.
 	srvStatus := callOK("server.status", "")
 	for _, field := range []string{"minecraftVersion", "playerCount", "maxPlayers", "averageTickTimeMs", "players", "dimensions"} {
 		if _, exists := srvStatus[field]; !exists {
 			t.Fatalf("server.status missing field %q: %v", field, srvStatus)
 		}
+	}
+
+	cmdRes := callOK("server.command", `{"command":"time query daytime"}`)
+	if cmdRes["success"] != true {
+		t.Fatalf("expected server.command 'time query daytime' to succeed, got %v", cmdRes)
+	}
+	if outArr, ok := cmdRes["output"].([]any); !ok || len(outArr) == 0 {
+		t.Fatalf("expected non-empty output from server.command, got %v", cmdRes)
 	}
 
 	// 3. player.spawn, duplicate rejection, and automatic cleanup.
@@ -218,12 +227,19 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("unexpected player.break_block result: %v", broken)
 	}
 
-	// 9. Inventory and entity tools.
-	slotRes := callOK("player.select_slot", fmt.Sprintf(`{"name":"%s","slot":4}`, botA))
-	if int(slotRes["selectedSlot"].(float64)) != 4 {
-		t.Fatalf("expected selectedSlot=4, got %v", slotRes)
+	// 9. Inventory and entity tools (use server.command /give to test real item drop).
+	giveRes := callOK("server.command", fmt.Sprintf(`{"command":"/give %s minecraft:stone 2"}`, botA))
+	if giveRes["success"] != true {
+		t.Fatalf("expected /give via server.command to succeed, got %v", giveRes)
 	}
-	callOK("player.drop_item", fmt.Sprintf(`{"name":"%s","all":false}`, botA))
+	slotRes := callOK("player.select_slot", fmt.Sprintf(`{"name":"%s","slot":0}`, botA))
+	if int(slotRes["selectedSlot"].(float64)) != 0 || slotRes["item"] != "minecraft:stone" {
+		t.Fatalf("expected slot 0 to hold minecraft:stone, got %v", slotRes)
+	}
+	dropRes := callOK("player.drop_item", fmt.Sprintf(`{"name":"%s","all":false}`, botA))
+	if dropRes["dropped"] != true || int(dropRes["count"].(float64)) != 1 {
+		t.Fatalf("expected player.drop_item to drop 1 stone leaving 1, got %v", dropRes)
+	}
 	callOK("player.interact_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
 	callOK("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
 	callExpectErr("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidA), "invalid_args")

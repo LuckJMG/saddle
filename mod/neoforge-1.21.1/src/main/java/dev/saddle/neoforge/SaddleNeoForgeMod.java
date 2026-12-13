@@ -39,6 +39,7 @@ public final class SaddleNeoForgeMod {
         SimulatedPlayerManager manager = new SimulatedPlayerManager();
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
+        registry.register(new ServerCommandTool(runner));
         PlayerTools.registerAll(registry, runner, manager);
         WorldActionTools.registerAll(registry, runner, manager);
         InventoryCombatTools.registerAll(registry, runner, manager);
