@@ -25,3 +25,11 @@
 - Introduced: JVM shutdown hooks run on SIGTERM and normal exit, not on SIGKILL. A stale `session.json` makes the CLI dial a dead port.
 - Demonstrated understanding: User chose to keep the `SessionFile` shutdown hook (commit `3be9529`) and to add a concise CLI message for a refused connection, with the `connection_error` code and exit code `3` unchanged. User rejected `client.quit` as the fix for this problem, then approved `client.quit` as a separate clean shutdown tool: it replies `{"stopping": true}`, calls `Minecraft.stop()` after 500 ms, and the agent confirms by polling `saddle --client status` until `session_not_found` (option A, chosen to keep the CLI free of per-tool special cases).
 - Needs reinforcement: None recorded yet.
+
+## Saddle scope for the modding loop
+- Introduced: Gaps around the interaction tools: mod errors only in `latest.log`, polling-only waits, no client camera control, mod-specific state, process lifecycle, and NeoForge GameTests.
+- Demonstrated understanding: User agreed that Saddle covers mod errors (1), waits (2), and client camera (3), covers lifecycle (5) only as readiness waits without launching Gradle, and leaves mod-specific state (4) to `SaddleExtension` and regression suites (6) to NeoForge GameTests. User chose to start with mod errors.
+- Needs reinforcement: None recorded yet.
+
+## Pending decision
+- Build checkpoint: how Saddle captures and returns mod errors and warnings. Waiting for the user's approach.
