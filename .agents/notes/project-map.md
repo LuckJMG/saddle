@@ -14,7 +14,7 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 ## Components
 - `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, and exit codes (`0`, `1`, `2`, `3`).
 - `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, and `BridgeServer`.
-- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [written; build verification pending]: NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), and `ServerStatusTool` (`server.status`). Build was canceled mid-download due to host overheating and must be verified on the next machine (`cd mod && ./gradlew :core:test :neoforge-1.21.1:build`).
+- `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [implemented]: NeoForge 21.1.84 / Minecraft 1.21.1 adapter (`mod/neoforge-1.21.1/src/main/java/dev/saddle/neoforge/`) with `SaddleNeoForgeMod`, `ServerThreadRunner` (10s timeout), and `ServerStatusTool` (`server.status`). Verified with `cd mod && ./gradlew :core:test :neoforge-1.21.1:build`.
 
 ## Main Flow
 Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on CLI and `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
@@ -28,7 +28,7 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 ## Build and Deployment
 - `cli/` uses Go standard library only (`cli/go.mod`). Verified commands: `cd cli && go test ./...` (3 test functions passing) and `cd cli && go build ./cmd/saddle`.
 - `mod/` uses Gradle 9.1.0 Wrapper (`mod/gradlew`) with Foojay toolchain resolver targeting Java 21.
-- Verified test command: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing).
+- Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
-- Exact NeoForge 1.21.1 ModDevGradle plugin configuration and fake-player implementation details (for the NeoForge adapter slice).
+- Fake-player lifecycle, state representation, and action tools in the NeoForge 1.21.1 adapter.

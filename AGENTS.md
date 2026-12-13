@@ -6,12 +6,14 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 
 - `cli`: Go CLI (`dev.saddle/cli`, standard library only) with `status`, `tools`, and `call` commands, `session.json` discovery, loopback validation, uniform JSON output, and structured exit codes.
 - `mod/core`: pure-Java core module (Java 21) with the `SaddleTool` and `SaddleExtension` APIs, `ToolRegistry` allowlist, opt-in `BridgeActivation` guard, `SessionFile`, and loopback HTTP+JSON `BridgeServer`.
+- `mod/neoforge-1.21.1`: NeoForge 21.1.84 / Minecraft 1.21.1 adapter with `SaddleNeoForgeMod`, `ServerThreadRunner`, and the `server.status` tool.
 
 ## Build and test commands
 
 - Run `cli` tests: `cd cli && go test ./...`
 - Build `cli` binary: `cd cli && go build ./cmd/saddle`
 - Run `mod/core` tests: `cd mod && ./gradlew :core:test`
+- Build `mod/neoforge-1.21.1`: `cd mod && ./gradlew :neoforge-1.21.1:build`
 
 ## Working rules
 
