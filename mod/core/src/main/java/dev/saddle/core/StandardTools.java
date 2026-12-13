@@ -43,6 +43,7 @@ public final class StandardTools {
     public static final String CLIENT_QUIT = "client.quit";
     public static final String CLIENT_LOGS = "client.logs";
     public static final String CLIENT_WAIT_TICKS = "client.wait_ticks";
+    public static final String CLIENT_LOOK = "client.look";
 
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";
@@ -53,4 +54,5 @@ public final class StandardTools {
     public static final String ERR_KEYBIND_NOT_FOUND = "keybind_not_found";
     public static final String ERR_NO_SCREEN = "no_screen";
     public static final String ERR_WAIT_TIMEOUT = "wait_timeout";
+    public static final String ERR_NOT_IN_WORLD = "not_in_world";
 }

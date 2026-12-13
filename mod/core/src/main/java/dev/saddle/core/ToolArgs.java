@@ -282,6 +282,10 @@ public final class ToolArgs {
         };
     }
 
+    public static float clampPitch(float pitch) {
+        return Math.max(-90.0f, Math.min(90.0f, pitch));
+    }
+
     public static LookRotation computeLookAt(
         double eyeX,
         double eyeY,

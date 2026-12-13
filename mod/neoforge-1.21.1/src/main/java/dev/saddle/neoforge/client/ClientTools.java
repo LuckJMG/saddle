@@ -38,6 +38,14 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Registers client-side Saddle tools (status, connect, disconnect, screenshot,
@@ -65,6 +73,7 @@ final class ClientTools {
         registry.register(new ScreenshotTool(runner));
         registry.register(new KeybindsTool(runner));
         registry.register(new KeyTool(runner, keyHoldTracker));
+        registry.register(new LookTool(runner));
         registry.register(new ScreenStateTool(runner));
         registry.register(new ScreenActionTool(runner));
         registry.register(new QuitTool());
@@ -590,6 +599,127 @@ final class ClientTools {
                 return result;
             });
         }
+    }
+
+    private static final class LookTool implements SaddleTool {
+        private final ClientThreadRunner runner;
+
+        private LookTool(ClientThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.CLIENT_LOOK;
+        }
+
+        @Override
+        public String description() {
+            return "Rotates the real client camera via lookAt, absolute yaw/pitch, or relative deltaYaw/deltaPitch and returns crosshair hitResult";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            JsonObject lookAt = ToolArgs.optionalObject(args, "lookAt");
+            Double lookX = lookAt != null ? ToolArgs.requireDouble(lookAt, "x") : null;
+            Double lookY = lookAt != null ? ToolArgs.requireDouble(lookAt, "y") : null;
+            Double lookZ = lookAt != null ? ToolArgs.requireDouble(lookAt, "z") : null;
+            Double yaw = ToolArgs.optionalDouble(args, "yaw");
+            Double pitch = ToolArgs.optionalDouble(args, "pitch");
+            Double deltaYaw = ToolArgs.optionalDouble(args, "deltaYaw");
+            Double deltaPitch = ToolArgs.optionalDouble(args, "deltaPitch");
+
+            boolean hasAbsolute = yaw != null || pitch != null;
+            boolean hasRelative = deltaYaw != null || deltaPitch != null;
+            if (lookAt == null && !hasAbsolute && !hasRelative) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Provide 'lookAt', 'yaw'/'pitch', or 'deltaYaw'/'deltaPitch'"
+                );
+            }
+            if (lookAt != null && (hasAbsolute || hasRelative)) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Cannot combine 'lookAt' with 'yaw'/'pitch' or 'deltaYaw'/'deltaPitch'"
+                );
+            }
+            if (hasAbsolute && hasRelative) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Cannot combine absolute 'yaw'/'pitch' with relative 'deltaYaw'/'deltaPitch'"
+                );
+            }
+
+            return runner.run(client -> {
+                LocalPlayer player = client.player;
+                if (player == null || client.level == null) {
+                    throw new ToolException(
+                        StandardTools.ERR_NOT_IN_WORLD,
+                        "Client is not currently in a world"
+                    );
+                }
+
+                float targetYaw;
+                float targetPitch;
+                if (lookAt != null) {
+                    Vec3 eye = player.getEyePosition();
+                    ToolArgs.LookRotation rot = ToolArgs.computeLookAt(eye.x, eye.y, eye.z, lookX, lookY, lookZ);
+                    targetYaw = rot.yaw();
+                    targetPitch = ToolArgs.clampPitch(rot.pitch());
+                } else if (hasAbsolute) {
+                    targetYaw = yaw != null ? yaw.floatValue() : player.getYRot();
+                    targetPitch = ToolArgs.clampPitch(pitch != null ? pitch.floatValue() : player.getXRot());
+                } else {
+                    targetYaw = player.getYRot() + (deltaYaw != null ? deltaYaw.floatValue() : 0.0f);
+                    targetPitch = ToolArgs.clampPitch(
+                        player.getXRot() + (deltaPitch != null ? deltaPitch.floatValue() : 0.0f)
+                    );
+                }
+
+                player.setYRot(targetYaw);
+                player.setXRot(targetPitch);
+                player.yRotO = targetYaw;
+                player.xRotO = targetPitch;
+                player.setYHeadRot(targetYaw);
+                client.gameRenderer.pick(1.0F);
+
+                JsonObject result = new JsonObject();
+                result.addProperty("yaw", player.getYRot());
+                result.addProperty("pitch", player.getXRot());
+                result.add("target", hitResultToJson(client));
+                return result;
+            });
+        }
+    }
+
+    private static JsonObject hitResultToJson(Minecraft client) {
+        JsonObject target = new JsonObject();
+        HitResult hit = client.hitResult;
+        if (hit == null || hit.getType() == HitResult.Type.MISS) {
+            target.addProperty("type", "miss");
+            return target;
+        }
+        if (hit instanceof BlockHitResult blockHit && client.level != null) {
+            BlockPos pos = blockHit.getBlockPos();
+            BlockState state = client.level.getBlockState(pos);
+            target.addProperty("type", "block");
+            target.addProperty("x", pos.getX());
+            target.addProperty("y", pos.getY());
+            target.addProperty("z", pos.getZ());
+            target.addProperty("face", blockHit.getDirection().getName());
+            target.addProperty("block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+            return target;
+        }
+        if (hit instanceof EntityHitResult entityHit) {
+            Entity entity = entityHit.getEntity();
+            target.addProperty("type", "entity");
+            target.addProperty("uuid", entity.getUUID().toString());
+            target.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+            target.addProperty("name", entity.getName().getString());
+            return target;
+        }
+        target.addProperty("type", "miss");
+        return target;
     }
 
     private static KeyMapping findKeyMapping(KeyMapping[] mappings, String name) throws ToolException {

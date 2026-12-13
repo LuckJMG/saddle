@@ -63,6 +63,10 @@ class ToolArgsTest {
         assertEquals(-90.0f, up.pitch(), 0.01f);
         ToolArgs.LookRotation down = ToolArgs.computeLookAt(0, 0, 0, 0, -5, 0);
         assertEquals(90.0f, down.pitch(), 0.01f);
+
+        assertEquals(-90.0f, ToolArgs.clampPitch(-120.0f), 0.001f);
+        assertEquals(90.0f, ToolArgs.clampPitch(145.0f), 0.001f);
+        assertEquals(32.5f, ToolArgs.clampPitch(32.5f), 0.001f);
     }
 
     @Test
