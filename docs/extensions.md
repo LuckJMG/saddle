@@ -76,6 +76,8 @@ Tool names must be lowercase and namespaced with at least one dot, such as `mymo
 com.example.myextension.ExampleSaddleExtension
 ```
 
+3. If you package the extension as a standalone jar for NeoForge `mods/`, include a minimal `META-INF/neoforge.mods.toml` so NeoForge loads the jar into the mod classloader.
+
 ## Verify the extension
 
 1. Place your extension jar and the Saddle mod jar in the server `mods/` directory.
