@@ -6,16 +6,16 @@
 - Needs reinforcement: None recorded yet.
 
 ## Agent interface and transport security
-- Introduced: Agent-facing interfaces (CLI vs MCP vs CLI core with optional MCP wrapper), Go vs Rust vs Java vs scripting tradeoffs for the CLI, HTTP+JSON on `127.0.0.1` vs Unix socket + NDJSON, and local transport security (localhost-only, DNS rebinding `Host` check, per-session Bearer token + `0600` session file, opt-in dev guard, tool allowlist).
-- Demonstrated understanding: User chose a CLI-first interface in Go, HTTP+JSON on `127.0.0.1` for cross-platform simplicity, and all four security rules. Approved and completed `mod/core` implementation (`BridgeActivation`, `SessionFile`, `BridgeServer`, `ToolRegistry`, `SaddleTool`, `SaddleExtension`, and 8 JUnit 5 tests).
+- Introduced: Agent-facing interfaces (CLI vs MCP vs CLI core with optional MCP wrapper), Go vs Rust vs Java vs scripting tradeoffs for the CLI, HTTP+JSON on `127.0.0.1` vs Unix socket + NDJSON, local transport security, `session.json` discovery, and log levels vs CLI exit codes + JSON error codes.
+- Demonstrated understanding: User chose a CLI-first interface in Go, HTTP+JSON on `127.0.0.1`, all four security rules, standard `session.json` discovery priority, and uniform JSON output on `stdout`. Approved and completed both `mod/core` (8 JUnit 5 tests) and `cli/` (3 Go test functions).
 - Needs reinforcement: None recorded yet.
 
 ## Multi-loader and version compatibility
-- Introduced: Separating a pure-Java core (protocol, security, tool registry) from thin Minecraft/loader adapters, plus why Minecraft modding clusters on 1.12.2, 1.20.1, and 1.21.1.
-- Demonstrated understanding: User confirmed starting on Minecraft 1.21.1 + NeoForge and proposed keeping a shared core with interchangeable loader/version adapters. `mod/core` is now implemented with zero Minecraft or NeoForge dependencies.
+- Introduced: Separating a pure-Java core (protocol, security, tool registry) from thin Minecraft/loader adapters, why Minecraft modding clusters on 1.12.2, 1.20.1, and 1.21.1, and JVM forward bytecode compatibility (Java 17 vs Java 21 vs Java 25).
+- Demonstrated understanding: User confirmed starting on Minecraft 1.21.1 + NeoForge and keeping `mod/core` on Java 21 for now before tackling multi-version Java/loader compatibility. `mod/core` is implemented with zero Minecraft or NeoForge dependencies.
 - Needs reinforcement: Avoiding premature over-abstraction of Minecraft internals before a second loader/version exists.
 
 ## Extensibility model
 - Introduced: Typed Java extension API (`SaddleExtension` discovered via `ServiceLoader`, dynamic CLI discovery via `GET /tools` and `POST /call`) vs declarative CLI workflows/macros, plus the security risk of arbitrary dynamic scripting inside the JVM.
-- Demonstrated understanding: User clarified that agents also need to extend Saddle for third-party mods inside a modpack (such as Aeronautics or Cobblemon) without modifying those mods, and approved the Java extension API + dynamic CLI discovery model. Implemented in `mod/core`.
+- Demonstrated understanding: User clarified that agents also need to extend Saddle for third-party mods inside a modpack (such as Aeronautics or Cobblemon) without modifying those mods, and approved the Java extension API + dynamic CLI discovery model. Implemented in `mod/core` and `cli/`.
 - Needs reinforcement: None recorded yet.

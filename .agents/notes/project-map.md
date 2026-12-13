@@ -12,12 +12,12 @@ An agent-first harness and toolset for Minecraft mod development that lets an ag
 - Keep execution efficient and secure.
 
 ## Components
-- `cli/` (`saddle-cli`) [chosen; not implemented yet]: Go CLI with zero external dependencies for core IPC/JSON, structured JSON output, and dynamic tool discovery (`saddle tools`, `saddle call`).
+- `cli/` (`saddle-cli`) [implemented]: Go stdlib-only CLI (`cli/cmd/saddle/main.go`, `cli/internal/saddle/`) supporting `status`, `tools`, and `call <tool> [--args '{...}']`, `session.json` discovery, loopback host validation, uniform JSON output, and exit codes (`0`, `1`, `2`, `3`).
 - `mod/core` (`saddle-core`) [implemented]: pure-Java 21 core (`mod/core/src/main/java/dev/saddle/core/`) with `SaddleTool`, `SaddleExtension`, `ToolRegistry` (allowlist + `ServiceLoader`), `BridgeActivation`, `SessionFile`, and `BridgeServer`.
 - `mod/neoforge-1.21.1` (`saddle-neoforge-1.21.1`) [chosen; not implemented yet]: first Minecraft adapter implementing server-side fake players, server inspection, and optional client-side control for Minecraft 1.21.1 on NeoForge.
 
 ## Main Flow
-Agent -> Saddle Go CLI [chosen] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on server side in `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
+Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-session Bearer token [implemented on CLI and `mod/core`] -> Saddle server mod [chosen] (lightweight fake players, server inspection) + optional Saddle client mod [chosen] (real Minecraft client, real networking)
 
 ## Data and Trust Boundaries
 - Local-only transport [implemented in `mod/core`]: `BridgeServer` binds strictly to `127.0.0.1` and rejects non-localhost `Host` headers (`403`) to prevent DNS rebinding.
@@ -26,6 +26,7 @@ Agent -> Saddle Go CLI [chosen] -> HTTP+JSON on `127.0.0.1` with per-session Bea
 - Tool allowlist [implemented in `mod/core`]: `ToolRegistry` enforces lowercase namespaced tool IDs and rejects unregistered tool calls (`404`); unexpected runtime exceptions return `500` without leaking internal details.
 
 ## Build and Deployment
+- `cli/` uses Go standard library only (`cli/go.mod`). Verified commands: `cd cli && go test ./...` (3 test functions passing) and `cd cli && go build ./cmd/saddle`.
 - `mod/` uses Gradle 9.1.0 Wrapper (`mod/gradlew`) with Foojay toolchain resolver targeting Java 21.
 - Verified test command: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing).
 
