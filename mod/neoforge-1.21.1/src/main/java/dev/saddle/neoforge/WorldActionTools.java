@@ -31,6 +31,8 @@ final class WorldActionTools {
     static final int MAX_RADIUS = 16;
     static final int DEFAULT_MAX_BLOCKS = 256;
     static final int MAX_BLOCKS_LIMIT = 2048;
+    static final int MIN_HOLD_TICKS = 1;
+    static final int MAX_HOLD_TICKS = 200;
 
     private WorldActionTools() {}
 
@@ -132,15 +134,34 @@ final class WorldActionTools {
             return (int) raw;
         }
 
-        static boolean optionalBoolean(JsonObject args, String key, boolean defaultValue) throws ToolException {
+        static Integer parseOptionalBoundedInt(JsonObject args, String key, int min, int max) throws ToolException {
+            Integer value = optionalInt(args, key);
+            if (value == null) {
+                return null;
+            }
+            if (value < min || value > max) {
+                throw new ToolException(
+                    "invalid_args",
+                    "Argument '" + key + "' must be between " + min + " and " + max
+                );
+            }
+            return value;
+        }
+
+        static Boolean optionalNullableBoolean(JsonObject args, String key) throws ToolException {
             if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
-                return defaultValue;
+                return null;
             }
             JsonElement element = args.get(key);
             if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
                 throw new ToolException("invalid_args", "Argument '" + key + "' must be a boolean");
             }
             return element.getAsBoolean();
+        }
+
+        static boolean optionalBoolean(JsonObject args, String key, boolean defaultValue) throws ToolException {
+            Boolean parsed = optionalNullableBoolean(args, key);
+            return parsed != null ? parsed : defaultValue;
         }
 
         static double requireDouble(JsonObject args, String key) throws ToolException {
@@ -179,7 +200,7 @@ final class WorldActionTools {
 
         @Override
         public String description() {
-            return "Moves and orients a simulated player (args: name, optional dimension, x, y, z, yaw, pitch, lookAt)";
+            return "Moves, orients, and sets sneak state for a simulated player (args: name, optional dimension, x, y, z, yaw, pitch, lookAt, sneaking)";
         }
 
         @Override
@@ -191,6 +212,7 @@ final class WorldActionTools {
             Double z = PlayerTools.optionalDouble(args, "z");
             Double yaw = PlayerTools.optionalDouble(args, "yaw");
             Double pitch = PlayerTools.optionalDouble(args, "pitch");
+            Boolean sneaking = Helpers.optionalNullableBoolean(args, "sneaking");
             JsonObject lookAt = Helpers.optionalObject(args, "lookAt");
             Double lookX = lookAt != null ? Helpers.requireDouble(lookAt, "x") : null;
             Double lookY = lookAt != null ? Helpers.requireDouble(lookAt, "y") : null;
@@ -217,6 +239,9 @@ final class WorldActionTools {
 
                 player.teleportTo(targetLevel, targetX, targetY, targetZ, targetYaw, targetPitch);
                 player.setYHeadRot(targetYaw);
+                if (sneaking != null) {
+                    player.setShiftKeyDown(sneaking);
+                }
 
                 JsonObject result = new JsonObject();
                 result.addProperty("name", player.getGameProfile().getName());
@@ -226,6 +251,7 @@ final class WorldActionTools {
                 result.addProperty("z", player.getZ());
                 result.addProperty("yaw", player.getYRot());
                 result.addProperty("pitch", player.getXRot());
+                result.addProperty("sneaking", player.isShiftKeyDown());
                 return result;
             });
         }
@@ -247,7 +273,7 @@ final class WorldActionTools {
 
         @Override
         public String description() {
-            return "Right-clicks a block with a simulated player via ServerPlayerGameMode.useItemOn (args: name, x, y, z, optional face, hand)";
+            return "Right-clicks a block via ServerPlayerGameMode.useItemOn (args: name, x, y, z, optional face, hand, sneaking)";
         }
 
         @Override
@@ -258,6 +284,7 @@ final class WorldActionTools {
             int z = Helpers.requireInt(args, "z");
             String faceName = Helpers.parseFaceName(PlayerTools.optionalString(args, "face"));
             String handName = Helpers.parseHandName(PlayerTools.optionalString(args, "hand"));
+            Boolean sneakingOverride = Helpers.optionalNullableBoolean(args, "sneaking");
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
@@ -271,16 +298,29 @@ final class WorldActionTools {
                 );
                 BlockHitResult hitResult = new BlockHitResult(hitLocation, face, pos, false);
 
-                ItemStack heldItem = player.getItemInHand(hand);
-                InteractionResult interaction = player.gameMode.useItemOn(
-                    player,
-                    player.serverLevel(),
-                    heldItem,
-                    hand,
-                    hitResult
-                );
-                if (interaction.shouldSwing()) {
-                    player.swing(hand, true);
+                boolean previousSneaking = player.isShiftKeyDown();
+                boolean effectiveSneaking = sneakingOverride != null ? sneakingOverride : previousSneaking;
+                if (sneakingOverride != null) {
+                    player.setShiftKeyDown(sneakingOverride);
+                }
+
+                InteractionResult interaction;
+                try {
+                    ItemStack heldItem = player.getItemInHand(hand);
+                    interaction = player.gameMode.useItemOn(
+                        player,
+                        player.serverLevel(),
+                        heldItem,
+                        hand,
+                        hitResult
+                    );
+                    if (interaction.shouldSwing()) {
+                        player.swing(hand, true);
+                    }
+                } finally {
+                    if (sneakingOverride != null) {
+                        player.setShiftKeyDown(previousSneaking);
+                    }
                 }
 
                 BlockState afterState = player.serverLevel().getBlockState(pos);
@@ -289,6 +329,7 @@ final class WorldActionTools {
                 result.addProperty("interactionResult", interaction.name());
                 result.addProperty("hand", handName);
                 result.addProperty("face", faceName);
+                result.addProperty("sneaking", effectiveSneaking);
                 result.addProperty("x", x);
                 result.addProperty("y", y);
                 result.addProperty("z", z);
@@ -314,29 +355,78 @@ final class WorldActionTools {
 
         @Override
         public String description() {
-            return "Uses the held item of a simulated player via ServerPlayerGameMode.useItem (args: name, optional hand)";
+            return "Uses or releases the held item (args: name, optional hand, sneaking, holdTicks 1..200, release)";
         }
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = PlayerTools.requireString(args, "name");
             String handName = Helpers.parseHandName(PlayerTools.optionalString(args, "hand"));
+            Boolean sneakingOverride = Helpers.optionalNullableBoolean(args, "sneaking");
+            Integer holdTicks = Helpers.parseOptionalBoundedInt(args, "holdTicks", MIN_HOLD_TICKS, MAX_HOLD_TICKS);
+            boolean release = Helpers.optionalBoolean(args, "release", false);
+            if (release && holdTicks != null) {
+                throw new ToolException("invalid_args", "Cannot combine 'release: true' with 'holdTicks'");
+            }
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 InteractionHand hand = toHand(handName);
-                ItemStack heldItem = player.getItemInHand(hand);
 
-                InteractionResult interaction = player.gameMode.useItem(player, player.serverLevel(), heldItem, hand);
-                if (interaction.shouldSwing()) {
-                    player.swing(hand, true);
+                if (release) {
+                    manager.clearScheduledReleaseUse(name);
+                    boolean wasUsing = player.isUsingItem();
+                    if (wasUsing) {
+                        player.releaseUsingItem();
+                    }
+                    ItemStack remaining = player.getItemInHand(hand);
+                    JsonObject result = new JsonObject();
+                    result.addProperty("name", player.getGameProfile().getName());
+                    result.addProperty("hand", handName);
+                    result.addProperty("released", wasUsing);
+                    result.addProperty("isUsingItem", player.isUsingItem());
+                    result.addProperty("item", BuiltInRegistries.ITEM.getKey(remaining.getItem()).toString());
+                    result.addProperty("count", remaining.getCount());
+                    return result;
+                }
+
+                boolean previousSneaking = player.isShiftKeyDown();
+                boolean effectiveSneaking = sneakingOverride != null ? sneakingOverride : previousSneaking;
+                if (sneakingOverride != null) {
+                    player.setShiftKeyDown(sneakingOverride);
+                }
+
+                InteractionResult interaction;
+                try {
+                    ItemStack heldItem = player.getItemInHand(hand);
+                    interaction = player.gameMode.useItem(player, player.serverLevel(), heldItem, hand);
+                    if (interaction.shouldSwing()) {
+                        player.swing(hand, true);
+                    }
+                } finally {
+                    if (sneakingOverride != null) {
+                        player.setShiftKeyDown(previousSneaking);
+                    }
+                }
+
+                boolean scheduledRelease = false;
+                if (holdTicks != null && player.isUsingItem()) {
+                    manager.scheduleReleaseUse(name, holdTicks);
+                    scheduledRelease = true;
+                } else {
+                    manager.clearScheduledReleaseUse(name);
                 }
 
                 ItemStack remaining = player.getItemInHand(hand);
                 JsonObject result = new JsonObject();
                 result.addProperty("name", player.getGameProfile().getName());
                 result.addProperty("hand", handName);
+                result.addProperty("sneaking", effectiveSneaking);
                 result.addProperty("interactionResult", interaction.name());
+                result.addProperty("isUsingItem", player.isUsingItem());
+                if (scheduledRelease) {
+                    result.addProperty("holdTicks", holdTicks);
+                }
                 result.addProperty("item", BuiltInRegistries.ITEM.getKey(remaining.getItem()).toString());
                 result.addProperty("count", remaining.getCount());
                 return result;

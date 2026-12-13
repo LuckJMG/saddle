@@ -31,4 +31,4 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 - Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
-- Remaining server-side player gaps (sneaking + continuous item use, captured chat/actionbar messages), example third-party `SaddleExtension` workflow, and optional real Minecraft client mod.
+- Remaining server-side player gap (captured chat/actionbar messages), live verification of sneaking/holdTicks, example third-party `SaddleExtension` workflow, and optional real Minecraft client mod.

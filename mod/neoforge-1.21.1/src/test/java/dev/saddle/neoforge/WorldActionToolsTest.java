@@ -1,6 +1,7 @@
 package dev.saddle.neoforge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.gson.JsonObject;
@@ -53,6 +54,41 @@ class WorldActionToolsTest {
         assertEquals(
             "invalid_args",
             assertThrows(ToolException.class, () -> WorldActionTools.Helpers.parseBoundedInt(nonInt, "radius", 8, 1, 16)).code()
+        );
+    }
+
+    @Test
+    void holdTicksAndOptionalBooleanValidateBoundsAndTypes() throws ToolException {
+        JsonObject empty = new JsonObject();
+        assertNull(WorldActionTools.Helpers.parseOptionalBoundedInt(empty, "holdTicks", 1, 200));
+        assertNull(WorldActionTools.Helpers.optionalNullableBoolean(empty, "sneaking"));
+
+        JsonObject valid = new JsonObject();
+        valid.addProperty("holdTicks", 20);
+        valid.addProperty("sneaking", true);
+        assertEquals(20, WorldActionTools.Helpers.parseOptionalBoundedInt(valid, "holdTicks", 1, 200));
+        assertEquals(Boolean.TRUE, WorldActionTools.Helpers.optionalNullableBoolean(valid, "sneaking"));
+
+        for (int bad : new int[] {0, -5, 201}) {
+            JsonObject outOfRange = new JsonObject();
+            outOfRange.addProperty("holdTicks", bad);
+            assertEquals(
+                "invalid_args",
+                assertThrows(
+                    ToolException.class,
+                    () -> WorldActionTools.Helpers.parseOptionalBoundedInt(outOfRange, "holdTicks", 1, 200)
+                ).code()
+            );
+        }
+
+        JsonObject badBool = new JsonObject();
+        badBool.addProperty("sneaking", "yes");
+        assertEquals(
+            "invalid_args",
+            assertThrows(
+                ToolException.class,
+                () -> WorldActionTools.Helpers.optionalNullableBoolean(badBool, "sneaking")
+            ).code()
         );
     }
 }

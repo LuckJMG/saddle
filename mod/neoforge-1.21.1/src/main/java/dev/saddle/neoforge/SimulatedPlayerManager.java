@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import dev.saddle.core.ToolException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +37,7 @@ final class SimulatedPlayerManager {
     private record Entry(String name, ServerPlayer player, SimulatedPlayerConnection connection) {}
 
     private final Map<String, Entry> players = new LinkedHashMap<>();
+    private final Map<String, Integer> releaseUseTicks = new HashMap<>();
 
     JsonObject spawn(
         MinecraftServer server,
@@ -101,6 +103,9 @@ final class SimulatedPlayerManager {
         result.addProperty("foodLevel", player.getFoodData().getFoodLevel());
         result.addProperty("saturation", player.getFoodData().getSaturationLevel());
         result.addProperty("isAlive", player.isAlive());
+        result.addProperty("sneaking", player.isShiftKeyDown());
+        result.addProperty("isUsingItem", player.isUsingItem());
+        result.addProperty("useItemRemainingTicks", player.isUsingItem() ? player.getUseItemRemainingTicks() : 0);
         result.addProperty("selectedSlot", player.getInventory().selected);
 
         JsonArray inventoryJson = new JsonArray();
@@ -124,10 +129,20 @@ final class SimulatedPlayerManager {
         return requireEntry(name).player();
     }
 
+    void scheduleReleaseUse(String name, int ticks) {
+        releaseUseTicks.put(normalizeKey(name), ticks);
+    }
+
+    void clearScheduledReleaseUse(String name) {
+        releaseUseTicks.remove(normalizeKey(name));
+    }
+
     JsonObject despawn(String name) throws ToolException {
         pruneDisconnected();
         Entry entry = requireEntry(name);
-        players.remove(normalizeKey(name));
+        String key = normalizeKey(name);
+        players.remove(key);
+        releaseUseTicks.remove(key);
         disconnectEntry(entry, "Despawned by Saddle");
 
         JsonObject result = new JsonObject();
@@ -142,10 +157,24 @@ final class SimulatedPlayerManager {
         }
         List<Map.Entry<String, Entry>> snapshot = new ArrayList<>(players.entrySet());
         for (Map.Entry<String, Entry> item : snapshot) {
+            String key = item.getKey();
             Entry entry = item.getValue();
             entry.connection().tick();
             if (!entry.connection().isConnected() || entry.player().hasDisconnected()) {
-                players.remove(item.getKey());
+                players.remove(key);
+                releaseUseTicks.remove(key);
+                continue;
+            }
+            Integer remaining = releaseUseTicks.get(key);
+            if (remaining != null) {
+                if (!entry.player().isUsingItem()) {
+                    releaseUseTicks.remove(key);
+                } else if (remaining <= 1) {
+                    releaseUseTicks.remove(key);
+                    entry.player().releaseUsingItem();
+                } else {
+                    releaseUseTicks.put(key, remaining - 1);
+                }
             }
         }
     }
@@ -153,6 +182,7 @@ final class SimulatedPlayerManager {
     void despawnAll() {
         List<Entry> snapshot = new ArrayList<>(players.values());
         players.clear();
+        releaseUseTicks.clear();
         for (Entry entry : snapshot) {
             disconnectEntry(entry, "Server stopping");
         }
@@ -161,7 +191,11 @@ final class SimulatedPlayerManager {
     private void pruneDisconnected() {
         players.entrySet().removeIf(item -> {
             Entry entry = item.getValue();
-            return !entry.connection().isConnected() || entry.player().hasDisconnected();
+            boolean disconnected = !entry.connection().isConnected() || entry.player().hasDisconnected();
+            if (disconnected) {
+                releaseUseTicks.remove(item.getKey());
+            }
+            return disconnected;
         });
     }
 
