@@ -31,4 +31,5 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 - Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
+- Dedicated server shutdown can hang in `MinecraftServer.stopServer` -> `ChunkMap.processUnloads` (CPU-bound loop) after several `TestAdapterContract` runs. Seen twice on 2026-12-13. Root cause not investigated.
 - Maven/release publishing per `<loader>-<mcVersion>` artifact, and README refresh.
