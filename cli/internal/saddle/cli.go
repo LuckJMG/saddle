@@ -32,6 +32,7 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 	fs := flag.NewFlagSet("saddle", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	sessionFlag := fs.String("session", "", "path to session.json")
+	clientFlag := fs.Bool("client", false, "target the client bridge (.saddle/client-session.json)")
 	timeoutFlag := fs.Duration("timeout", 15*time.Second, "HTTP request timeout")
 
 	if err := fs.Parse(args); err != nil {
@@ -43,7 +44,7 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 
 	rest := fs.Args()
 	if len(rest) == 0 {
-		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--session path] [--timeout 15s] <status|tools|call>")
+		return writeError(out, ExitUsageError, "missing_command", "usage: saddle [--client] [--session path] [--timeout 15s] <status|tools|call>")
 	}
 
 	cmd := rest[0]
@@ -54,14 +55,14 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 		if len(cmdArgs) != 0 {
 			return writeError(out, ExitUsageError, "invalid_args", "status takes no arguments")
 		}
-		return callBridge(out, *sessionFlag, *timeoutFlag, getenv, getwd, http.MethodGet, "/health", nil)
+		return callBridge(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, http.MethodGet, "/health", nil)
 	case "tools":
 		if len(cmdArgs) != 0 {
 			return writeError(out, ExitUsageError, "invalid_args", "tools takes no arguments")
 		}
-		return callBridge(out, *sessionFlag, *timeoutFlag, getenv, getwd, http.MethodGet, "/tools", nil)
+		return callBridge(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, http.MethodGet, "/tools", nil)
 	case "call":
-		return runCall(out, *sessionFlag, *timeoutFlag, getenv, getwd, cmdArgs)
+		return runCall(out, *sessionFlag, *clientFlag, *timeoutFlag, getenv, getwd, cmdArgs)
 	default:
 		return writeError(out, ExitUsageError, "unknown_command", fmt.Sprintf("unknown command %q; expected status, tools, or call", cmd))
 	}
@@ -70,6 +71,7 @@ func Run(args []string, out io.Writer, getenv func(string) string, getwd func() 
 func runCall(
 	out io.Writer,
 	sessionFlag string,
+	clientTarget bool,
 	timeout time.Duration,
 	getenv func(string) string,
 	getwd func() (string, error),
@@ -107,12 +109,13 @@ func runCall(
 		return writeError(out, ExitUsageError, "invalid_args", err.Error())
 	}
 
-	return callBridge(out, sessionFlag, timeout, getenv, getwd, http.MethodPost, "/call", payload)
+	return callBridge(out, sessionFlag, clientTarget, timeout, getenv, getwd, http.MethodPost, "/call", payload)
 }
 
 func callBridge(
 	out io.Writer,
 	sessionFlag string,
+	clientTarget bool,
 	timeout time.Duration,
 	getenv func(string) string,
 	getwd func() (string, error),
@@ -120,7 +123,7 @@ func callBridge(
 	path string,
 	body []byte,
 ) int {
-	sessionPath, err := ResolveSessionPath(sessionFlag, getenv, getwd)
+	sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd)
 	if err != nil {
 		return writeError(out, ExitConnError, "session_not_found", err.Error())
 	}

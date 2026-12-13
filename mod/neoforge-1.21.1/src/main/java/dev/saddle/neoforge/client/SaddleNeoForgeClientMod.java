@@ -1,0 +1,88 @@
+package dev.saddle.neoforge.client;
+
+import dev.saddle.core.BridgeActivation;
+import dev.saddle.core.BridgeServer;
+import dev.saddle.core.ExtensionContext;
+import dev.saddle.core.ExtensionLoadReport;
+import dev.saddle.core.ToolRegistry;
+import java.io.IOException;
+import java.nio.file.Path;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Optional client-side entry point loaded only on Dist.CLIENT inside the same mod jar.
+ * Starts a separate loopback bridge writing .saddle/client-session.json.
+ */
+@Mod(value = "saddle", dist = Dist.CLIENT)
+public final class SaddleNeoForgeClientMod {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SaddleNeoForgeClientMod.class);
+
+    private BridgeServer bridgeServer;
+
+    public SaddleNeoForgeClientMod(IEventBus modEventBus) {
+        modEventBus.addListener(this::onClientSetup);
+        NeoForge.EVENT_BUS.addListener(this::onGameShuttingDown);
+    }
+
+    private void onClientSetup(FMLClientSetupEvent event) {
+        if (!BridgeActivation.isEnabled()) {
+            LOGGER.info("Saddle client bridge is disabled (set -Dsaddle.enabled=true or SADDLE_ENABLED=true to enable)");
+            return;
+        }
+
+        event.enqueueWork(() -> {
+            Minecraft client = Minecraft.getInstance();
+            ClientThreadRunner runner = new ClientThreadRunner(ClientThreadRunner.DEFAULT_TIMEOUT);
+            ToolRegistry registry = new ToolRegistry();
+            ClientTools.registerAll(registry, runner);
+
+            ExtensionContext extensionContext = ExtensionContext.builder(registry)
+                .service(ClientThreadRunner.class, runner)
+                .build();
+            ExtensionLoadReport extensionReport = registry.loadExtensions(
+                SaddleNeoForgeClientMod.class.getClassLoader(),
+                extensionContext
+            );
+            for (ExtensionLoadReport.Failure failure : extensionReport.failures()) {
+                LOGGER.error("Failed to load Saddle client extension '{}'", failure.extensionId(), failure.error());
+            }
+
+            Path sessionPath = client.gameDirectory.toPath().resolve(".saddle").resolve("client-session.json");
+            try {
+                bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+                LOGGER.info(
+                    "Saddle client bridge listening on 127.0.0.1:{} (session file: {}, tools: {}, extensions: {}, failedExtensions: {})",
+                    bridgeServer.port(),
+                    sessionPath.toAbsolutePath(),
+                    registry.list().size(),
+                    extensionReport.loadedIds().size(),
+                    extensionReport.failures().size()
+                );
+            } catch (IOException e) {
+                LOGGER.error("Failed to start Saddle client bridge", e);
+            }
+        });
+    }
+
+    private void onGameShuttingDown(GameShuttingDownEvent event) {
+        if (bridgeServer == null) {
+            return;
+        }
+        try {
+            bridgeServer.close();
+            LOGGER.info("Saddle client bridge stopped");
+        } catch (IOException e) {
+            LOGGER.error("Failed to close Saddle client bridge cleanly", e);
+        } finally {
+            bridgeServer = null;
+        }
+    }
+}

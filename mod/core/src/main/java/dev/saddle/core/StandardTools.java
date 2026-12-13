@@ -30,6 +30,11 @@ public final class StandardTools {
     public static final String CONTAINER_CLICK = "container.click";
     public static final String CONTAINER_CLOSE = "container.close";
 
+    public static final String CLIENT_STATUS = "client.status";
+    public static final String CLIENT_CONNECT = "client.connect";
+    public static final String CLIENT_DISCONNECT = "client.disconnect";
+    public static final String CLIENT_SCREENSHOT = "client.screenshot";
+
     public static final String ERR_INVALID_ARGS = "invalid_args";
     public static final String ERR_PLAYER_ALREADY_EXISTS = "player_already_exists";
     public static final String ERR_PLAYER_NOT_FOUND = "player_not_found";

@@ -235,6 +235,22 @@ public final class ToolArgs {
         }
     }
 
+    public static String parseLoopbackHost(JsonObject args, String key, String defaultHost) throws ToolException {
+        String raw = optionalString(args, key);
+        String host = raw != null ? raw.trim().toLowerCase(Locale.ROOT) : defaultHost;
+        if ("127.0.0.1".equals(host) || "localhost".equals(host) || "::1".equals(host)) {
+            return host;
+        }
+        throw new ToolException(
+            StandardTools.ERR_INVALID_ARGS,
+            "Argument '" + key + "' must be a loopback host (127.0.0.1, localhost, or ::1)"
+        );
+    }
+
+    public static int parsePort(JsonObject args, String key, int defaultPort) throws ToolException {
+        return parseBoundedInt(args, key, defaultPort, 1, 65535);
+    }
+
     public static LookRotation computeLookAt(
         double eyeX,
         double eyeY,

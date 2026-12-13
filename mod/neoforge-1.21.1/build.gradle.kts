@@ -22,6 +22,10 @@ neoForge {
             programArgument("--nogui")
             systemProperty("saddle.enabled", "true")
         }
+        create("client") {
+            client()
+            systemProperty("saddle.enabled", "true")
+        }
     }
 
     mods {

@@ -48,6 +48,36 @@ func TestResolveSessionPathPriority(t *testing.T) {
 	}
 }
 
+func TestResolveClientSessionPathPriority(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "sub")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	clientSession := filepath.Join(root, "run", ".saddle", "client-session.json")
+	if err := os.MkdirAll(filepath.Dir(clientSession), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(clientSession, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ResolveSessionPathForTarget("", true, func(string) string { return "" }, func() (string, error) { return nested, nil })
+	if err != nil || got != clientSession {
+		t.Fatalf("expected %q, got %q (err=%v)", clientSession, got, err)
+	}
+
+	got, err = ResolveSessionPathForTarget("", true, func(k string) string {
+		if k == "SADDLE_CLIENT_SESSION" {
+			return "/from/client-env.json"
+		}
+		return ""
+	}, func() (string, error) { return nested, nil })
+	if err != nil || got != "/from/client-env.json" {
+		t.Fatalf("expected client env override, got %q (err=%v)", got, err)
+	}
+}
+
 func TestLoadSessionRejectsNonLoopbackHost(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "session.json")
 	if err := os.WriteFile(path, []byte(`{"host":"10.0.0.5","port":8080,"token":"secret"}`), 0o600); err != nil {

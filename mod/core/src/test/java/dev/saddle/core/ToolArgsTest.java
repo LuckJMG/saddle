@@ -114,4 +114,25 @@ class ToolArgsTest {
         assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.validateContainerSlotAndButton(-999, 0, "quick_move", 46)).code());
         assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.validateContainerSlotAndButton(5, 9, "swap", 46)).code());
     }
+
+    @Test
+    void loopbackHostAndPortValidationRejectNonLoopbackAndOutOfRange() throws ToolException {
+        JsonObject empty = new JsonObject();
+        assertEquals("127.0.0.1", ToolArgs.parseLoopbackHost(empty, "host", "127.0.0.1"));
+        assertEquals(25565, ToolArgs.parsePort(empty, "port", 25565));
+
+        JsonObject localhost = new JsonObject();
+        localhost.addProperty("host", "LOCALHOST");
+        localhost.addProperty("port", 25570);
+        assertEquals("localhost", ToolArgs.parseLoopbackHost(localhost, "host", "127.0.0.1"));
+        assertEquals(25570, ToolArgs.parsePort(localhost, "port", 25565));
+
+        JsonObject remote = new JsonObject();
+        remote.addProperty("host", "192.168.1.50");
+        assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parseLoopbackHost(remote, "host", "127.0.0.1")).code());
+
+        JsonObject badPort = new JsonObject();
+        badPort.addProperty("port", 70000);
+        assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> ToolArgs.parsePort(badPort, "port", 25565)).code());
+    }
 }

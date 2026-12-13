@@ -16,10 +16,20 @@ type Session struct {
 }
 
 func ResolveSessionPath(explicitPath string, getenv func(string) string, getwd func() (string, error)) (string, error) {
+	return ResolveSessionPathForTarget(explicitPath, false, getenv, getwd)
+}
+
+func ResolveSessionPathForTarget(explicitPath string, clientTarget bool, getenv func(string) string, getwd func() (string, error)) (string, error) {
 	if explicitPath != "" {
 		return explicitPath, nil
 	}
-	if envPath := strings.TrimSpace(getenv("SADDLE_SESSION")); envPath != "" {
+	envKey := "SADDLE_SESSION"
+	fileName := "session.json"
+	if clientTarget {
+		envKey = "SADDLE_CLIENT_SESSION"
+		fileName = "client-session.json"
+	}
+	if envPath := strings.TrimSpace(getenv(envKey)); envPath != "" {
 		return envPath, nil
 	}
 
@@ -29,8 +39,8 @@ func ResolveSessionPath(explicitPath string, getenv func(string) string, getwd f
 	}
 	for {
 		for _, rel := range []string{
-			filepath.Join(".saddle", "session.json"),
-			filepath.Join("run", ".saddle", "session.json"),
+			filepath.Join(".saddle", fileName),
+			filepath.Join("run", ".saddle", fileName),
 		} {
 			candidate := filepath.Join(dir, rel)
 			if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
@@ -43,7 +53,7 @@ func ResolveSessionPath(explicitPath string, getenv func(string) string, getwd f
 		}
 		dir = parent
 	}
-	return "", errors.New("session.json not found; start Minecraft with Saddle enabled or pass --session")
+	return "", fmt.Errorf("%s not found; start Minecraft with Saddle enabled or pass --session", fileName)
 }
 
 func LoadSession(path string) (Session, error) {
