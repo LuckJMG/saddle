@@ -40,6 +40,7 @@ public final class SaddleNeoForgeMod {
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
         PlayerTools.registerAll(registry, runner, manager);
+        WorldActionTools.registerAll(registry, runner, manager);
         List<String> loadedExtensions = registry.loadExtensions(SaddleNeoForgeMod.class.getClassLoader());
 
         Path sessionPath = server.getServerDirectory().resolve(".saddle").resolve("session.json");

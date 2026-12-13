@@ -119,6 +119,11 @@ final class SimulatedPlayerManager {
         return result;
     }
 
+    ServerPlayer requirePlayer(String name) throws ToolException {
+        pruneDisconnected();
+        return requireEntry(name).player();
+    }
+
     JsonObject despawn(String name) throws ToolException {
         pruneDisconnected();
         Entry entry = requireEntry(name);
@@ -178,7 +183,7 @@ final class SimulatedPlayerManager {
         entry.connection().handleDisconnection();
     }
 
-    private static ServerLevel resolveLevel(MinecraftServer server, String dimensionId) throws ToolException {
+    static ServerLevel resolveLevel(MinecraftServer server, String dimensionId) throws ToolException {
         if (dimensionId == null) {
             return server.overworld();
         }
