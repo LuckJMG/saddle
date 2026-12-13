@@ -129,6 +129,28 @@ final class SimulatedPlayerManager {
         return requireEntry(name).player();
     }
 
+    JsonObject messages(String name, long sinceSeq, int limit, boolean clear) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        MessageBuffer.ReadResult read = entry.connection().messageBuffer().read(sinceSeq, limit, clear);
+
+        JsonArray array = new JsonArray();
+        for (MessageBuffer.Entry msg : read.messages()) {
+            JsonObject msgJson = new JsonObject();
+            msgJson.addProperty("seq", msg.seq());
+            msgJson.addProperty("timestampMs", msg.timestampMs());
+            msgJson.addProperty("kind", msg.kind());
+            msgJson.addProperty("text", msg.text());
+            array.add(msgJson);
+        }
+
+        JsonObject result = new JsonObject();
+        result.addProperty("name", entry.name());
+        result.addProperty("lastSeq", read.lastSeq());
+        result.add("messages", array);
+        return result;
+    }
+
     void scheduleReleaseUse(String name, int ticks) {
         releaseUseTicks.put(normalizeKey(name), ticks);
     }

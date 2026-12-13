@@ -24,6 +24,7 @@ final class PlayerTools {
         registry.register(new SpawnTool(runner, manager));
         registry.register(new ListTool(runner, manager));
         registry.register(new StateTool(runner, manager));
+        registry.register(new MessagesTool(runner, manager));
         registry.register(new DespawnTool(runner, manager));
     }
 
@@ -106,6 +107,38 @@ final class PlayerTools {
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = requireString(args, "name");
             return runner.run(server -> manager.state(name));
+        }
+    }
+
+    private static final class MessagesTool implements SaddleTool {
+        private static final int DEFAULT_LIMIT = 50;
+        private static final int MAX_LIMIT = MessageBuffer.DEFAULT_CAPACITY;
+
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private MessagesTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return "player.messages";
+        }
+
+        @Override
+        public String description() {
+            return "Returns captured chat and actionbar messages for a simulated player (args: name, optional sinceSeq, limit 1..100, clear)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = requireString(args, "name");
+            int sinceSeq = WorldActionTools.Helpers.parseBoundedInt(args, "sinceSeq", 0, 0, Integer.MAX_VALUE);
+            int limit = WorldActionTools.Helpers.parseBoundedInt(args, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT);
+            boolean clear = WorldActionTools.Helpers.optionalBoolean(args, "clear", false);
+            return runner.run(server -> manager.messages(name, sinceSeq, limit, clear));
         }
     }
 

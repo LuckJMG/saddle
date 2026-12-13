@@ -15,6 +15,10 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 
 /**
@@ -23,6 +27,7 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
  */
 final class SimulatedPlayerConnection extends Connection {
     private final EmbeddedChannel embeddedChannel;
+    private final MessageBuffer messageBuffer = new MessageBuffer();
     private volatile boolean connected = true;
     private boolean disconnectionHandled = false;
     private ProtocolInfo<?> inboundProtocol;
@@ -77,11 +82,27 @@ final class SimulatedPlayerConnection extends Connection {
         return true;
     }
 
+    MessageBuffer messageBuffer() {
+        return messageBuffer;
+    }
+
     @Override
     public void send(Packet<?> packet, @Nullable PacketSendListener sendListener, boolean flush) {
         if (packet instanceof ClientboundKeepAlivePacket keepAlive
             && listener instanceof ServerCommonPacketListenerImpl commonListener) {
             commonListener.handleKeepAlive(new ServerboundKeepAlivePacket(keepAlive.getId()));
+        } else if (packet instanceof ClientboundSystemChatPacket systemChat) {
+            String kind = systemChat.overlay() ? "actionbar" : "system";
+            messageBuffer.record(kind, systemChat.content().getString());
+        } else if (packet instanceof ClientboundSetActionBarTextPacket actionBar) {
+            messageBuffer.record("actionbar", actionBar.text().getString());
+        } else if (packet instanceof ClientboundPlayerChatPacket playerChat) {
+            String text = playerChat.unsignedContent() != null
+                ? playerChat.unsignedContent().getString()
+                : playerChat.body().content();
+            messageBuffer.record("player_chat", text);
+        } else if (packet instanceof ClientboundDisguisedChatPacket disguisedChat) {
+            messageBuffer.record("disguised_chat", disguisedChat.message().getString());
         }
         if (sendListener != null) {
             sendListener.onSuccess();
