@@ -1,5 +1,8 @@
 package dev.saddle.neoforge;
 
+import io.netty.channel.Channel;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.Objects;
 import javax.annotation.Nullable;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -19,17 +22,32 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
  * so a simulated ServerPlayer stays connected in PlayerList without a network socket.
  */
 final class SimulatedPlayerConnection extends Connection {
+    private final EmbeddedChannel embeddedChannel;
     private volatile boolean connected = true;
     private boolean disconnectionHandled = false;
+    private ProtocolInfo<?> inboundProtocol;
     private PacketListener listener;
     private DisconnectionDetails disconnectionDetails;
 
     SimulatedPlayerConnection() {
         super(PacketFlow.SERVERBOUND);
+        // Attaching this handler invokes Connection.channelActive, populating Connection.channel and NeoForge attributes.
+        this.embeddedChannel = new EmbeddedChannel(this);
+    }
+
+    @Override
+    public Channel channel() {
+        return embeddedChannel;
+    }
+
+    @Override
+    public ProtocolInfo<?> getInboundProtocol() {
+        return Objects.requireNonNull(inboundProtocol, "Inbound protocol not set");
     }
 
     @Override
     public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocolInfo, T packetListener) {
+        this.inboundProtocol = protocolInfo;
         this.listener = packetListener;
     }
 
@@ -71,6 +89,11 @@ final class SimulatedPlayerConnection extends Connection {
     }
 
     @Override
+    public void flushChannel() {
+        // Outbound packets are discarded in memory.
+    }
+
+    @Override
     public void setReadOnly() {
         // No underlying channel.
     }
@@ -79,6 +102,9 @@ final class SimulatedPlayerConnection extends Connection {
     public void disconnect(DisconnectionDetails details) {
         this.connected = false;
         this.disconnectionDetails = details;
+        if (embeddedChannel.isOpen()) {
+            embeddedChannel.close();
+        }
     }
 
     @Override
