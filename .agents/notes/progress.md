@@ -12,7 +12,7 @@
 
 ## Multi-loader and version compatibility
 - Introduced: Separating a pure-Java core (protocol, security, tool registry) from thin Minecraft/loader adapters, why Minecraft modding clusters on 1.12.2, 1.20.1, and 1.21.1, and JVM forward bytecode compatibility (Java 17 vs Java 21 vs Java 25).
-- Demonstrated understanding: User confirmed starting on Minecraft 1.21.1 + NeoForge and keeping `mod/core` on Java 21 for now before tackling multi-version Java/loader compatibility. `mod/core` is implemented with zero Minecraft or NeoForge dependencies, now holding `StandardTools`, `ToolArgs`, and `MessageBuffer`, paired with the CLI-driven `TestAdapterContract` suite. User chose an incremental multi-version strategy: keep `mod/core` on Java 21 now, let each adapter use its own Minecraft JDK via Gradle toolchain, and lower `mod/core`'s target Java version only when adding an older Minecraft adapter (e.g. 1.20.1 on Java 17 or 1.12.2 on Java 8).
+- Demonstrated understanding: User confirmed starting on Minecraft 1.21.1 + NeoForge and set Java 17 as the bytecode baseline for `mod/core` (`--release 17`) so the same core runs on Minecraft 1.18–1.20.4 (Java 17), 1.21.x (Java 21), and 26.1+ (Java 25), while each adapter declares its own Minecraft JDK via Gradle toolchain. `mod/core` has zero Minecraft or NeoForge dependencies, holding `StandardTools`, `ToolArgs`, `MessageBuffer`, and `ExtensionContext`, paired with the CLI-driven `TestAdapterContract` suite.
 - Needs reinforcement: Avoiding premature over-abstraction of Minecraft internals before a second loader/version exists.
 
 ## Extensibility model

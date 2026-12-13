@@ -8,6 +8,11 @@ java {
     }
 }
 
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 17
+    options.encoding = "UTF-8"
+}
+
 dependencies {
     api("com.google.code.gson:gson:2.10.1")
 

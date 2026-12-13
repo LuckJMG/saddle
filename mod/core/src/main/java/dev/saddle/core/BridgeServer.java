@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Local-only HTTP+JSON bridge server bound strictly to 127.0.0.1.
@@ -72,7 +73,12 @@ public final class BridgeServer implements AutoCloseable {
             requestedPort
         );
         HttpServer httpServer = HttpServer.create(bindAddress, 0);
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        AtomicInteger threadId = new AtomicInteger(1);
+        ExecutorService executor = Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "saddle-bridge-" + threadId.getAndIncrement());
+            thread.setDaemon(true);
+            return thread;
+        });
         httpServer.setExecutor(executor);
 
         int boundPort = httpServer.getAddress().getPort();
