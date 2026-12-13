@@ -31,4 +31,4 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 - Verified commands: `cd mod && ./gradlew :core:test` (8 JUnit 5 tests passing) and `cd mod && ./gradlew :neoforge-1.21.1:build` (jar + jarJar built with Gson aligned to `2.10.1`).
 
 ## Unknowns
-- Live verification of sneaking/holdTicks and `player.messages`, example third-party `SaddleExtension` workflow, and optional real Minecraft client mod.
+- Example third-party `SaddleExtension` workflow/documentation and optional real Minecraft client mod.
