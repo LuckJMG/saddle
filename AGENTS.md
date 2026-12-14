@@ -12,6 +12,7 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 - `mod/fabric/1.21.1`: Fabric Loader 0.16.10 / Fabric API 0.116.19+1.21.1 / Minecraft 1.21.1 thin loader entrypoint (`SaddleFabricMod`, `SaddleFabricClientMod`, Java 21 toolchain) compiling `mod/common/1.21.1`.
 - `mod/forge/1.20.1`: Forge 47.3.0 / Minecraft 1.20.1 thin loader entrypoint (`SaddleForgeMod`, `SaddleForgeClientMod`, Java 17 toolchain via `net.neoforged.moddev.legacyforge`) compiling `mod/common/1.20.1`.
 - `.github/workflows/ci.yml` and `.github/workflows/release.yml`: GitHub Actions CI (Go tests + all four mod builds) and tag-triggered (`v*`) GitHub Releases publishing the four adapter jars, `saddle-core`, cross-compiled Go CLI binaries, and `SHA256SUMS.txt`.
+- `.github/scripts/release-notes.sh`: prints the Markdown notes of a release tag from the Conventional Commit subjects since the previous tag (Breaking changes, Features, Fixes, Other changes, and a Full Changelog link). The release workflow passes its output to `gh release create --notes-file`.
 - `docs/extensions.md`: step-by-step guide for writing and registering third-party `SaddleExtension` jars.
 
 ## Build and test commands
