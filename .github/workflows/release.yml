@@ -70,3 +70,41 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --title "Saddle ${GITHUB_REF_NAME}" \
             --notes-file "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Publish Maven repository to GitHub Pages
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG_NAME#v}"
+          PAGES_DIR="${RUNNER_TEMP}/gh-pages"
+          rm -rf "${PAGES_DIR}"
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${PAGES_DIR}"
+          else
+            mkdir -p "${PAGES_DIR}"
+            git -C "${PAGES_DIR}" init -b gh-pages
+            git -C "${PAGES_DIR}" remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+
+          (cd mod && ./gradlew -PsaddleVersion="${VERSION}" -PsaddleMavenRepo="${PAGES_DIR}/maven" publishAllPublicationsToLocalRepoRepository)
+          touch "${PAGES_DIR}/.nojekyll"
+          cat > "${PAGES_DIR}/index.html" <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>Saddle Maven Repository</title></head>
+          <body>
+          <h1>Saddle Maven Repository</h1>
+          <p>Repository URL: <code>https://luckjmg.github.io/saddle/maven</code></p>
+          <p>Artifacts: <code>dev.saddle:saddle-core</code>, <code>dev.saddle:saddle-neoforge-1.21.1</code>, <code>dev.saddle:saddle-fabric-1.21.1</code>, <code>dev.saddle:saddle-fabric-1.20.1</code>, <code>dev.saddle:saddle-forge-1.20.1</code>.</p>
+          <p>See <a href="https://github.com/LuckJMG/saddle">github.com/LuckJMG/saddle</a> for usage instructions.</p>
+          </body>
+          </html>
+          EOF
+
+          git -C "${PAGES_DIR}" config user.name "github-actions[bot]"
+          git -C "${PAGES_DIR}" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "${PAGES_DIR}" add -A
+          if ! git -C "${PAGES_DIR}" diff --cached --quiet; then
+            git -C "${PAGES_DIR}" commit -m "chore(maven): publish Saddle ${TAG_NAME}"
+            git -C "${PAGES_DIR}" push origin gh-pages
+          fi
