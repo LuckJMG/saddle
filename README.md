@@ -6,7 +6,7 @@ When you develop a Minecraft mod or modpack with a coding agent, the agent can e
 
 [![Saddle demo: the CLI drives a simulated player in a live Minecraft session](docs/saddle-demo.gif)](docs/saddle-demo.mp4)
 
-In the demo, the Saddle CLI spawns a simulated player in a live NeoForge 1.21.1 session. The player mines an ore and takes items from a chest, and the real Minecraft client shows each action.
+In the demo, the Saddle CLI spawns a simulated player in a live NeoForge 1.21.1 session. The player walks to an ore, mines it at the real destroy speed, and takes items from a chest. The real Minecraft client shows each action.
 
 ```mermaid
 ---
