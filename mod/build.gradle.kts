@@ -1,4 +1,4 @@
-val saddleVersion = providers.gradleProperty("saddleVersion").orElse("0.1.0-SNAPSHOT").get()
+val saddleVersion = providers.gradleProperty("saddleVersion").orElse("1.0.1-SNAPSHOT").get()
 
 allprojects {
     group = "dev.saddle"
