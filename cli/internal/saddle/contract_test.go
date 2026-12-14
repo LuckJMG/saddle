@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -33,6 +34,9 @@ var expectedStandardTools = []string{
 	"player.attack_entity",
 	"player.interact_entity",
 	"player.break_block",
+	"player.mine",
+	"player.wait_action",
+	"player.cancel_action",
 	"container.state",
 	"container.click",
 	"container.close",
@@ -374,6 +378,52 @@ func TestAdapterContract(t *testing.T) {
 	airBlock := callOK("world.block_entity", fmt.Sprintf(`{"x":%d,"y":%d,"z":%d}`, chestX, chestY+1, chestZ))
 	if airBlock["blockEntity"] != nil {
 		t.Fatalf("expected no block entity above the chest, got %v", airBlock)
+	}
+
+	// player.mine with player.wait_action and player.cancel_action: survival mining takes real ticks.
+	callExpectErr("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB), "invalid_args")
+	// botB respawned earlier, so read its current position.
+	posB := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB))
+	mx, my, mz := int(math.Floor(posB["x"].(float64))), int(math.Floor(posB["y"].(float64))), int(math.Floor(posB["z"].(float64)))
+	mineX := mx + 1
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:air"}`, mineX, my, mz))
+	})
+	callOK("server.command", fmt.Sprintf(`{"command":"clear %s"}`, botB))
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, mineX, my, mz))
+	started := callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
+	if started["status"] != "running" || started["action"] != "mine" {
+		t.Fatalf("unexpected player.mine start result: %v", started)
+	}
+	callOK("server.wait_ticks", `{"ticks":5}`)
+	canceled := callOK("player.cancel_action", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if canceled["canceled"] != true {
+		t.Fatalf("expected player.cancel_action to cancel the mining, got %v", canceled)
+	}
+	afterCancel := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if afterCancel["status"] != "canceled" {
+		t.Fatalf("expected a canceled mine action, got %v", afterCancel)
+	}
+	if stone := callOK("world.block_entity", fmt.Sprintf(`{"x":%d,"y":%d,"z":%d}`, mineX, my, mz)); stone["block"] != "minecraft:stone" {
+		t.Fatalf("expected the stone to stay after the cancel, got %v", stone)
+	}
+
+	// Dirt breaks by hand in 15 ticks, and the action ends after the 5-tick destroy delay.
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:dirt"}`, mineX, my, mz))
+	callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
+	mined := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if mined["status"] != "completed" || mined["minedBlock"] != "minecraft:dirt" || mined["block"] != "minecraft:air" {
+		t.Fatalf("unexpected player.mine result: %v", mined)
+	}
+	if ticks := int(mined["ticks"].(float64)); ticks < 18 || ticks > 25 {
+		t.Fatalf("expected dirt to take about 20 ticks with the destroy delay, got %d", ticks)
+	}
+	far := callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mx+20, my, mz))
+	if far["status"] != "running" {
+		t.Fatalf("unexpected player.mine start result: %v", far)
+	}
+	if farRes := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); farRes["status"] != "failed" {
+		t.Fatalf("expected a failed mine action out of reach, got %v", farRes)
 	}
 
 	// 9. Inventory and entity tools (use server.command /give to test real item drop).

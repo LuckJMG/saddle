@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -54,9 +55,38 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
 
     private record Entry(String name, ServerPlayer player, SimulatedPlayerConnection connection) {}
 
+    /** A tick-driven activity of one simulated player, such as walking or mining. Runs on the server thread. */
+    interface PlayerAction {
+        String kind();
+
+        /** Advances one tick and returns the result fields when the action ends, or null while it runs. */
+        JsonObject tick(ServerPlayer player);
+
+        /** Stops the action before it ends. */
+        void cancel(ServerPlayer player);
+    }
+
+    private static final class ActionRun {
+        private final PlayerAction action;
+        private final CompletableFuture<JsonObject> result = new CompletableFuture<>();
+        private int ticks;
+
+        private ActionRun(PlayerAction action) {
+            this.action = action;
+        }
+
+        private void finish(String name, JsonObject fields) {
+            fields.addProperty("name", name);
+            fields.addProperty("action", action.kind());
+            fields.addProperty("ticks", ticks);
+            result.complete(fields);
+        }
+    }
+
     private final PlayerPlacer playerPlacer;
     private final Map<String, Entry> players = new LinkedHashMap<>();
     private final Map<String, Integer> releaseUseTicks = new HashMap<>();
+    private final Map<String, ActionRun> actions = new HashMap<>();
 
     SimulatedPlayerManager() {
         this(SimulatedPlayerManager::placeVanillaPlayer);
@@ -266,6 +296,95 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         return state(name);
     }
 
+    /** Starts an action for a player and cancels the action that the player runs now. */
+    JsonObject startAction(String name, PlayerAction action) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        String key = normalizeKey(name);
+        cancelRunningAction(key, entry.player(), "Replaced by a new action");
+        actions.put(key, new ActionRun(action));
+
+        JsonObject result = new JsonObject();
+        result.addProperty("name", entry.name());
+        result.addProperty("action", action.kind());
+        result.addProperty("status", "running");
+        return result;
+    }
+
+    /** Returns the result of the current or last action of a player, which completes when the action ends. */
+    CompletableFuture<JsonObject> actionResult(String name) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        ActionRun run = actions.get(normalizeKey(name));
+        if (run == null) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Player '" + entry.name() + "' has no action");
+        }
+        return run.result;
+    }
+
+    JsonObject cancelAction(String name) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        String key = normalizeKey(name);
+        boolean canceled = cancelRunningAction(key, entry.player(), "Canceled by player.cancel_action");
+
+        JsonObject result = new JsonObject();
+        result.addProperty("name", entry.name());
+        result.addProperty("canceled", canceled);
+        return result;
+    }
+
+    private boolean cancelRunningAction(String key, ServerPlayer player, String reason) {
+        ActionRun run = actions.get(key);
+        if (run == null || run.result.isDone()) {
+            return false;
+        }
+        if (player != null) {
+            run.action.cancel(player);
+        }
+        Entry entry = players.get(key);
+        run.finish(entry != null ? entry.name() : key, actionStatus("canceled", reason));
+        return true;
+    }
+
+    static JsonObject actionStatus(String status, String reason) {
+        JsonObject result = new JsonObject();
+        result.addProperty("status", status);
+        if (reason != null) {
+            result.addProperty("reason", reason);
+        }
+        return result;
+    }
+
+    private void tickAction(String key, Entry entry) {
+        ActionRun run = actions.get(key);
+        if (run == null || run.result.isDone()) {
+            return;
+        }
+        run.ticks++;
+        ServerPlayer player = entry.player();
+        JsonObject outcome;
+        if (player.isDeadOrDying()) {
+            outcome = actionStatus("failed", "Player died");
+        } else {
+            try {
+                outcome = run.action.tick(player);
+            } catch (RuntimeException e) {
+                outcome = actionStatus("failed", "Action error: " + e);
+            }
+        }
+        if (outcome != null) {
+            run.finish(entry.name(), outcome);
+        }
+    }
+
+    /** Drops the per-player tick state of a player that left, and releases waiters on its action. */
+    private void forget(String key) {
+        releaseUseTicks.remove(key);
+        cancelRunningAction(key, null, "Player disconnected");
+        actions.remove(key);
+    }
+
     void scheduleReleaseUse(String name, int ticks) {
         releaseUseTicks.put(normalizeKey(name), ticks);
     }
@@ -278,8 +397,9 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         pruneDisconnected();
         Entry entry = requireEntry(name);
         String key = normalizeKey(name);
+        cancelRunningAction(key, entry.player(), "Player despawned");
+        forget(key);
         players.remove(key);
-        releaseUseTicks.remove(key);
         disconnectEntry(entry, "Despawned by Saddle");
 
         JsonObject result = new JsonObject();
@@ -298,8 +418,8 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             Entry entry = item.getValue();
             entry.connection().tick();
             if (!entry.connection().isConnected() || entry.player().hasDisconnected()) {
+                forget(key);
                 players.remove(key);
-                releaseUseTicks.remove(key);
                 continue;
             }
             Integer remaining = releaseUseTicks.get(key);
@@ -313,13 +433,16 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
                     releaseUseTicks.put(key, remaining - 1);
                 }
             }
+            tickAction(key, entry);
         }
     }
 
     void despawnAll() {
         List<Entry> snapshot = new ArrayList<>(players.values());
+        for (String key : new ArrayList<>(players.keySet())) {
+            forget(key);
+        }
         players.clear();
-        releaseUseTicks.clear();
         for (Entry entry : snapshot) {
             disconnectEntry(entry, "Server stopping");
         }
@@ -330,7 +453,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             Entry entry = item.getValue();
             boolean disconnected = !entry.connection().isConnected() || entry.player().hasDisconnected();
             if (disconnected) {
-                releaseUseTicks.remove(item.getKey());
+                forget(item.getKey());
             }
             return disconnected;
         });

@@ -74,6 +74,7 @@ public final class SaddleServerBridge {
         WorldActionTools.registerAll(registry, runner, manager);
         InventoryCombatTools.registerAll(registry, runner, manager);
         ContainerTools.registerAll(registry, runner, manager);
+        PlayerActionTools.registerAll(registry, runner, manager);
 
         ExtensionContext extensionContext = ExtensionContext.builder(registry)
             .service(ServerThreadRunner.class, runner)

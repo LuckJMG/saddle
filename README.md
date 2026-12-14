@@ -118,7 +118,7 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
 
 ### Server tools
 
-The server bridge registers these tools on every supported adapter. Run `saddle tools` to see the arguments of each tool.
+The server bridge registers these tools on every supported adapter. Run `saddle tools` to see the arguments of each tool. A simulated player runs at most one action at a time, and a new action cancels the current one.
 
 | Tool | Description |
 | --- | --- |
@@ -142,6 +142,9 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.attack_entity` | Attacks an entity. |
 | `player.interact_entity` | Interacts with an entity. |
 | `player.break_block` | Breaks a block at once. |
+| `player.mine` | Starts to mine a block with the held item at the real destroy speed, through the vanilla destroy actions. The action ends when the block breaks, plus the 5-tick destroy delay of the client. |
+| `player.wait_action` | Waits until the current or last action (such as `player.mine`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
+| `player.cancel_action` | Cancels the running action of a simulated player. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
 | `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. |
