@@ -131,6 +131,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.state` | Returns the position, health, food, and inventory of a simulated player. |
 | `player.messages` | Returns the chat and action bar messages that a simulated player received. |
 | `player.despawn` | Disconnects a simulated player. |
+| `player.respawn` | Respawns a dead simulated player at its spawn point. |
 | `player.move` | Teleports, rotates, and sets the sneak state of a simulated player. |
 | `player.interact_block` | Uses the held item on a block face. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |

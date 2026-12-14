@@ -26,6 +26,7 @@ final class PlayerTools {
         registry.register(new StateTool(runner, manager));
         registry.register(new MessagesTool(runner, manager));
         registry.register(new DespawnTool(runner, manager));
+        registry.register(new RespawnTool(runner, manager));
     }
 
     private static final class SpawnTool implements SaddleTool {
@@ -169,6 +170,32 @@ final class PlayerTools {
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = ToolArgs.requireString(args, "name");
             return runner.run(server -> manager.despawn(name));
+        }
+    }
+
+    private static final class RespawnTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private RespawnTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_RESPAWN;
+        }
+
+        @Override
+        public String description() {
+            return "Respawns a dead simulated player at its spawn point and returns its state (args: name)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            return runner.run(server -> manager.respawn(name));
         }
     }
 }

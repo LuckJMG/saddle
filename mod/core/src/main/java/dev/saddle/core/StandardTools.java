@@ -16,6 +16,7 @@ public final class StandardTools {
     public static final String PLAYER_STATE = "player.state";
     public static final String PLAYER_MESSAGES = "player.messages";
     public static final String PLAYER_DESPAWN = "player.despawn";
+    public static final String PLAYER_RESPAWN = "player.respawn";
 
     public static final String PLAYER_MOVE = "player.move";
     public static final String PLAYER_INTERACT_BLOCK = "player.interact_block";

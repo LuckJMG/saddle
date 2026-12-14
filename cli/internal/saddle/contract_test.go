@@ -19,6 +19,7 @@ var expectedStandardTools = []string{
 	"player.state",
 	"player.messages",
 	"player.despawn",
+	"player.respawn",
 	"player.move",
 	"player.interact_block",
 	"player.use_item",
@@ -34,7 +35,7 @@ var expectedStandardTools = []string{
 }
 
 // TestAdapterContract verifies that any running Saddle server adapter (NeoForge, Fabric, etc.)
-// implements all 20 canonical tools with consistent JSON responses and error codes.
+// implements all canonical tools with consistent JSON responses and error codes.
 // Set SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json to run against a live server.
 func TestAdapterContract(t *testing.T) {
 	sessionPath := strings.TrimSpace(os.Getenv("SADDLE_CONTRACT_SESSION"))
@@ -83,7 +84,7 @@ func TestAdapterContract(t *testing.T) {
 		}
 	}
 
-	// 1. Bridge status and full 20-tool catalog.
+	// 1. Bridge status and full canonical tool catalog.
 	code, statusPayload := runCLI("status")
 	if code != ExitOK || statusPayload["ok"] != true || statusPayload["status"] != "ready" {
 		t.Fatalf("status contract failed: exit=%d payload=%v", code, statusPayload)
@@ -214,6 +215,17 @@ func TestAdapterContract(t *testing.T) {
 		if _, exists := stateA[field]; !exists {
 			t.Fatalf("player.state missing field %q: %v", field, stateA)
 		}
+	}
+
+	// player.respawn: a dead player respawns with full health, and a living player is rejected.
+	callExpectErr("player.respawn", fmt.Sprintf(`{"name":"%s"}`, botB), "invalid_args")
+	callOK("server.command", fmt.Sprintf(`{"command":"kill %s"}`, botB))
+	if dead := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB)); dead["isAlive"] != false {
+		t.Fatalf("expected %s to be dead after /kill, got %v", botB, dead)
+	}
+	respawned := callOK("player.respawn", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if respawned["isAlive"] != true || respawned["health"] != respawned["maxHealth"] {
+		t.Fatalf("unexpected player.respawn result: %v", respawned)
 	}
 
 	// 5. player.messages (captures botB join system chat, sinceSeq, clear).

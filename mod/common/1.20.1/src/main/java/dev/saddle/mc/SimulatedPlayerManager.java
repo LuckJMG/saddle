@@ -19,6 +19,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -161,6 +162,22 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         result.addProperty("lastSeq", read.lastSeq());
         result.add("messages", array);
         return result;
+    }
+
+    JsonObject respawn(String name) throws ToolException {
+        pruneDisconnected();
+        Entry entry = requireEntry(name);
+        ServerPlayer player = entry.player();
+        if (!player.isDeadOrDying()) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Player '" + name + "' is alive");
+        }
+        // The vanilla respawn packet path replaces the ServerPlayer instance and fires loader respawn events.
+        player.connection.handleClientCommand(
+            new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)
+        );
+        ServerPlayer respawned = player.connection.player;
+        players.put(normalizeKey(name), new Entry(entry.name(), respawned, entry.connection()));
+        return state(name);
     }
 
     void scheduleReleaseUse(String name, int ticks) {
