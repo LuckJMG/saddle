@@ -4,9 +4,9 @@ A Saddle extension adds custom tools to the Saddle bridge without modifying Sadd
 
 ## Prerequisites
 
-- Java 21
-- A NeoForge 1.21.1 mod or addon project
-- Access to `saddle-core` (and `saddle-neoforge-1.21.1` when the tool accesses Minecraft server state or simulated players)
+- Java 21 (for Minecraft 1.21.1) or Java 17 (for Minecraft 1.20.1)
+- A NeoForge, Fabric, or Forge mod or addon project
+- Access to `saddle-core` (and the matching Saddle adapter jar when the tool accesses Minecraft server state or simulated players)
 
 ## Create an extension class
 
@@ -22,8 +22,8 @@ import dev.saddle.core.SaddleExtension;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
-import dev.saddle.neoforge.ServerThreadRunner;
-import dev.saddle.neoforge.SimulatedPlayerLookup;
+import dev.saddle.mc.ServerThreadRunner;
+import dev.saddle.mc.SimulatedPlayerLookup;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class ExampleSaddleExtension implements SaddleExtension {
@@ -76,7 +76,7 @@ Tool names must be lowercase and namespaced with at least one dot, such as `mymo
 com.example.myextension.ExampleSaddleExtension
 ```
 
-3. If you package the extension as a standalone jar for NeoForge `mods/`, include a minimal `META-INF/neoforge.mods.toml` so NeoForge loads the jar into the mod classloader.
+3. If you package the extension as a standalone jar for `mods/`, include a minimal loader descriptor so the loader puts the jar on the mod classloader (`META-INF/neoforge.mods.toml` for NeoForge, `fabric.mod.json` for Fabric, or `META-INF/mods.toml` for Forge).
 
 ## Verify the extension
 

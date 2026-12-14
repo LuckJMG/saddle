@@ -13,6 +13,10 @@ java {
     }
 }
 
+sourceSets.main {
+    java.srcDir(rootProject.file("common/1.21.1/src/main/java"))
+}
+
 neoForge {
     version = "21.1.84"
 

@@ -13,6 +13,10 @@ java {
     }
 }
 
+sourceSets.main {
+    java.srcDir(rootProject.file("common/1.20.1/src/main/java"))
+}
+
 loom {
     runs {
         named("server") {

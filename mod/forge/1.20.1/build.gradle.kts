@@ -13,6 +13,10 @@ java {
     }
 }
 
+sourceSets.main {
+    java.srcDir(rootProject.file("common/1.20.1/src/main/java"))
+}
+
 legacyForge {
     version = "1.20.1-47.3.0"
 
