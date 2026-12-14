@@ -5,7 +5,7 @@ Onboarding: complete
 
 ## Project
 Situation: New
-Building: Agent-first harness and extensible toolset for Minecraft mod development that lets agents interact with Minecraft as a simulated player to test mods.
+Building: Agent-first toolset for Minecraft mod development that lets agents interact with Minecraft as a simulated player to test mods.
 Codebase familiarity: Not specified
 Focus scope: Not specified
 

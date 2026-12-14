@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "Saddle",
   "icon": "assets/saddle/icon.png",
-  "description": "Agent-first test harness and toolset for Minecraft mod development.",
+  "description": "Agent-first toolset for Minecraft mod development.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {

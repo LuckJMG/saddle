@@ -69,7 +69,7 @@ subprojects {
 
                         pom {
                             name.set(archiveName)
-                            description.set("Saddle: agent-first harness and toolset for Minecraft mod development")
+                            description.set("Saddle: agent-first toolset for Minecraft mod development")
                             url.set("https://github.com/LuckJMG/saddle")
                             licenses {
                                 license {

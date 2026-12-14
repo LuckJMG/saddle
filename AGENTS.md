@@ -1,6 +1,6 @@
 # Saddle
 
-Agent-first local test harness for Minecraft mods: a Go CLI talks over loopback HTTP+JSON to an in-process Minecraft bridge mod (server simulated players + optional real client bridge).
+Agent-first toolset for Minecraft mod development: a Go CLI talks over loopback HTTP+JSON to an in-process Minecraft bridge mod (server simulated players + optional real client bridge).
 
 ## Architecture and boundaries
 

@@ -8,7 +8,7 @@ version = "${version}"
 displayName = "Saddle"
 logoFile = "assets/saddle/icon.png"
 description = '''
-Agent-first harness and extensible toolset for Minecraft mod development.
+Agent-first toolset for Minecraft mod development.
 '''
 
 [[dependencies.saddle]]

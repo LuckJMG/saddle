@@ -1,7 +1,7 @@
 # Project Map
 
 ## Purpose
-An agent-first harness and toolset for Minecraft mod development that lets an agent interact with Minecraft as a simulated player to test mods.
+An agent-first toolset for Minecraft mod development that lets an agent interact with Minecraft as a simulated player to test mods.
 
 ## Requirements
 - Let an agent interact with Minecraft by simulating one or multiple concurrent players to test mod behavior during development and test modpacks.
