@@ -234,11 +234,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
     @Override
     public List<ServerPlayer> activePlayers() {
         pruneDisconnected();
-        List<ServerPlayer> result = new ArrayList<>(players.size());
-        for (Entry entry : players.values()) {
-            result.add(entry.player());
-        }
-        return List.copyOf(result);
+        return players.values().stream().map(Entry::player).toList();
     }
 
     JsonObject messages(String name, long sinceSeq, int limit, boolean clear) throws ToolException {

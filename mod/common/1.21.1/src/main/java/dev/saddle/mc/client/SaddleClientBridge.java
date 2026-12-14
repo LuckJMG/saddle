@@ -58,7 +58,7 @@ public final class SaddleClientBridge {
             .resolve(".saddle")
             .resolve("client-session.json");
         try {
-            bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+            bridgeServer = BridgeServer.start(registry, sessionPath);
             keyHoldTracker = tracker;
             tickWaiter = waiter;
             LOGGER.info(

@@ -63,7 +63,7 @@ public final class SaddleServerBridge {
 
         Path sessionPath = server.getServerDirectory().toPath().resolve(".saddle").resolve("session.json");
         try {
-            bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+            bridgeServer = BridgeServer.start(registry, sessionPath);
             playerManager = manager;
             tickWaiter = waiter;
             LOGGER.info(

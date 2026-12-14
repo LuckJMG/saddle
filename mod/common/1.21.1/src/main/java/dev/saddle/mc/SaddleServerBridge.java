@@ -41,7 +41,7 @@ public final class SaddleServerBridge {
     private TickWaiter tickWaiter;
 
     public SaddleServerBridge() {
-        this.playerPlacer = null;
+        this(SimulatedPlayerManager::placeVanillaPlayer);
     }
 
     public SaddleServerBridge(PlayerPlacer playerPlacer) {
@@ -61,9 +61,7 @@ public final class SaddleServerBridge {
         }
 
         ServerThreadRunner runner = new ServerThreadRunner(server, ServerThreadRunner.DEFAULT_TIMEOUT);
-        SimulatedPlayerManager manager = playerPlacer != null
-            ? new SimulatedPlayerManager(playerPlacer)
-            : new SimulatedPlayerManager();
+        SimulatedPlayerManager manager = new SimulatedPlayerManager(playerPlacer);
         TickWaiter waiter = new TickWaiter();
         ToolRegistry registry = new ToolRegistry();
         registry.register(new ServerStatusTool(runner));
@@ -87,7 +85,7 @@ public final class SaddleServerBridge {
 
         Path sessionPath = server.getServerDirectory().resolve(".saddle").resolve("session.json");
         try {
-            bridgeServer = BridgeServer.start(registry, 0, sessionPath);
+            bridgeServer = BridgeServer.start(registry, sessionPath);
             playerManager = manager;
             tickWaiter = waiter;
             LOGGER.info(

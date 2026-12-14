@@ -71,7 +71,7 @@ final class BridgeServerTest {
         Path sessionPath = tempDir.resolve(".saddle/session.json");
         HttpClient client = HttpClient.newHttpClient();
 
-        try (BridgeServer server = BridgeServer.start(registry, 0, sessionPath)) {
+        try (BridgeServer server = BridgeServer.start(registry, sessionPath)) {
             assertTrue(Files.exists(sessionPath));
             if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
                 String perms = PosixFilePermissions.toString(Files.getPosixFilePermissions(sessionPath));
@@ -180,7 +180,7 @@ final class BridgeServerTest {
         HttpClient client = HttpClient.newHttpClient();
         String oversizedBody = "a".repeat(1024 * 1024 + 1);
 
-        try (BridgeServer server = BridgeServer.start(new ToolRegistry(), 0, sessionPath)) {
+        try (BridgeServer server = BridgeServer.start(new ToolRegistry(), sessionPath)) {
             HttpResponse<String> response = client.send(
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/call"))
                     .header("Authorization", "Bearer " + server.token())

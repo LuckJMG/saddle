@@ -85,15 +85,11 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
     private final Map<String, Integer> releaseUseTicks = new HashMap<>();
     private final Map<String, ActionRun> actions = new HashMap<>();
 
-    SimulatedPlayerManager() {
-        this(SimulatedPlayerManager::placeVanillaPlayer);
-    }
-
     SimulatedPlayerManager(SaddleServerBridge.PlayerPlacer playerPlacer) {
         this.playerPlacer = Objects.requireNonNull(playerPlacer, "playerPlacer");
     }
 
-    private static SimulatedPlayerConnection placeVanillaPlayer(
+    static SimulatedPlayerConnection placeVanillaPlayer(
         MinecraftServer server,
         ServerPlayer player,
         GameProfile profile,
@@ -268,11 +264,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
     @Override
     public List<ServerPlayer> activePlayers() {
         pruneDisconnected();
-        List<ServerPlayer> result = new ArrayList<>(players.size());
-        for (Entry entry : players.values()) {
-            result.add(entry.player());
-        }
-        return List.copyOf(result);
+        return players.values().stream().map(Entry::player).toList();
     }
 
     JsonObject messages(String name, long sinceSeq, int limit, boolean clear) throws ToolException {

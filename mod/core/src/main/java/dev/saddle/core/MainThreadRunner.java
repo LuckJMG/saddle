@@ -65,14 +65,7 @@ public final class MainThreadRunner {
             if (cause instanceof RuntimeException runtimeException) {
                 throw runtimeException;
             }
-            throw new RuntimeException(capitalize(threadLabel) + " task failed", cause);
+            throw new RuntimeException("Minecraft " + threadLabel + " task failed", cause);
         }
-    }
-
-    private static String capitalize(String label) {
-        if (label.isEmpty()) {
-            return label;
-        }
-        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
     }
 }

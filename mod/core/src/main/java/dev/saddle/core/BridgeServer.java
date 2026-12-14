@@ -8,9 +8,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -60,17 +58,14 @@ public final class BridgeServer implements AutoCloseable {
         this.port = httpServer.getAddress().getPort();
     }
 
-    public static BridgeServer start(ToolRegistry registry, int requestedPort, Path sessionFilePath)
+    public static BridgeServer start(ToolRegistry registry, Path sessionFilePath)
         throws IOException {
         Objects.requireNonNull(registry, "registry");
-        if (requestedPort < 0 || requestedPort > 65535) {
-            throw new IllegalArgumentException("Port out of range: " + requestedPort);
-        }
 
         String token = generateToken();
         InetSocketAddress bindAddress = new InetSocketAddress(
             InetAddress.getByName(LOOPBACK_HOST),
-            requestedPort
+            0
         );
         HttpServer httpServer = HttpServer.create(bindAddress, 0);
         AtomicInteger threadId = new AtomicInteger(1);
@@ -84,9 +79,7 @@ public final class BridgeServer implements AutoCloseable {
         int boundPort = httpServer.getAddress().getPort();
         SessionFile sessionFile = null;
         try {
-            if (sessionFilePath != null) {
-                sessionFile = SessionFile.create(sessionFilePath, LOOPBACK_HOST, boundPort, token);
-            }
+            sessionFile = SessionFile.create(sessionFilePath, LOOPBACK_HOST, boundPort, token);
             BridgeServer bridge = new BridgeServer(registry, token, httpServer, executor, sessionFile);
             httpServer.createContext("/", bridge::handle);
             httpServer.start();
@@ -117,9 +110,7 @@ public final class BridgeServer implements AutoCloseable {
     public void close() throws IOException {
         httpServer.stop(0);
         executor.shutdownNow();
-        if (sessionFile != null) {
-            sessionFile.close();
-        }
+        sessionFile.close();
     }
 
     private void handle(HttpExchange exchange) throws IOException {
@@ -190,8 +181,8 @@ public final class BridgeServer implements AutoCloseable {
             return;
         }
 
-        byte[] rawBody = readBoundedBody(exchange.getRequestBody());
-        if (rawBody == null) {
+        byte[] rawBody = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
+        if (rawBody.length > MAX_BODY_BYTES) {
             sendError(exchange, 413, "payload_too_large", "Request body exceeds 1 MiB limit");
             return;
         }
@@ -259,21 +250,6 @@ public final class BridgeServer implements AutoCloseable {
         }
         byte[] actual = authHeader.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(expectedAuthHeader, actual);
-    }
-
-    private static byte[] readBoundedBody(InputStream input) throws IOException {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        byte[] chunk = new byte[4096];
-        int total = 0;
-        int read;
-        while ((read = input.read(chunk)) != -1) {
-            total += read;
-            if (total > MAX_BODY_BYTES) {
-                return null;
-            }
-            buffer.write(chunk, 0, read);
-        }
-        return buffer.toByteArray();
     }
 
     private static void sendError(HttpExchange exchange, int status, String code, String message)
