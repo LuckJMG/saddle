@@ -132,6 +132,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.messages` | Returns the chat and action bar messages that a simulated player received. |
 | `player.despawn` | Disconnects a simulated player. |
 | `player.respawn` | Respawns a dead simulated player at its spawn point. |
+| `player.command` | Runs a command with a simulated player as the source and the permission level of that player. Use `server.command` with `op` to change the level. |
 | `player.move` | Teleports, rotates, and sets the sneak state of a simulated player. |
 | `player.interact_block` | Uses the held item on a block face. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |

@@ -20,6 +20,7 @@ var expectedStandardTools = []string{
 	"player.messages",
 	"player.despawn",
 	"player.respawn",
+	"player.command",
 	"player.move",
 	"player.interact_block",
 	"player.use_item",
@@ -229,6 +230,23 @@ func TestAdapterContract(t *testing.T) {
 	if respawned["isAlive"] != true || respawned["health"] != respawned["maxHealth"] {
 		t.Fatalf("unexpected player.respawn result: %v", respawned)
 	}
+
+	// player.command: the player is the source, and its own permission level applies.
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"deop %s"}`, botA))
+	})
+	callOK("server.command", fmt.Sprintf(`{"command":"deop %s"}`, botA))
+	denied := callOK("player.command", fmt.Sprintf(`{"name":"%s","command":"time query daytime"}`, botA))
+	if denied["success"] != false || int(denied["permissionLevel"].(float64)) != 0 {
+		t.Fatalf("expected player.command to fail at permission level 0, got %v", denied)
+	}
+	callOK("server.command", fmt.Sprintf(`{"command":"op %s"}`, botA))
+	asSelf := callOK("player.command", fmt.Sprintf(`{"name":"%s","command":"execute if entity @s[name=%s]"}`, botA, botA))
+	if asSelf["success"] != true || int(asSelf["permissionLevel"].(float64)) < 2 {
+		t.Fatalf("expected an op player.command to run with the player as @s, got %v", asSelf)
+	}
+	callOK("server.command", fmt.Sprintf(`{"command":"deop %s"}`, botA))
+	callExpectErr("player.command", fmt.Sprintf(`{"name":"%s","command":"  "}`, botA), "invalid_args")
 
 	// 5. player.messages (captures botB join system chat, sinceSeq, clear).
 	msgs := callOK("player.messages", fmt.Sprintf(`{"name":"%s"}`, botA))

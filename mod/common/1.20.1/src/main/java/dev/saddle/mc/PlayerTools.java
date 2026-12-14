@@ -9,6 +9,7 @@ import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.Objects;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Registers lifecycle, state, and message inspection tools for simulated players.
@@ -27,6 +28,7 @@ final class PlayerTools {
         registry.register(new MessagesTool(runner, manager));
         registry.register(new DespawnTool(runner, manager));
         registry.register(new RespawnTool(runner, manager));
+        registry.register(new CommandTool(runner, manager));
     }
 
     private static final class SpawnTool implements SaddleTool {
@@ -198,6 +200,39 @@ final class PlayerTools {
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = ToolArgs.requireString(args, "name");
             return runner.run(server -> manager.respawn(name));
+        }
+    }
+
+    private static final class CommandTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private CommandTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_COMMAND;
+        }
+
+        @Override
+        public String description() {
+            return "Runs a command with a simulated player as the source and its own permission level, and returns structured output (args: name, command)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            String rawCommand = ServerCommandTool.requireCommand(args);
+            return runner.run(server -> {
+                ServerPlayer player = manager.requirePlayer(name);
+                JsonObject result = ServerCommandTool.runCommand(server, player.createCommandSourceStack(), rawCommand);
+                result.addProperty("name", player.getGameProfile().getName());
+                result.addProperty("permissionLevel", server.getProfilePermissions(player.getGameProfile()));
+                return result;
+            });
         }
     }
 }

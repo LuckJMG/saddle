@@ -16,6 +16,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * Executes a Minecraft server command on the server thread with owner permission level (4)
@@ -40,59 +41,65 @@ final class ServerCommandTool implements SaddleTool {
 
     @Override
     public JsonElement execute(JsonObject args) throws ToolException {
+        String rawCommand = requireCommand(args);
+        return runner.run(server -> runCommand(server, server.createCommandSourceStack().withPermission(Commands.LEVEL_OWNERS), rawCommand));
+    }
+
+    static String requireCommand(JsonObject args) throws ToolException {
         String rawCommand = ToolArgs.requireString(args, "command").trim();
         if (rawCommand.isEmpty()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument 'command' must not be empty");
         }
+        return rawCommand;
+    }
 
-        return runner.run(server -> {
-            List<String> lines = new ArrayList<>();
-            AtomicBoolean succeeded = new AtomicBoolean(false);
-            AtomicInteger returnValue = new AtomicInteger(0);
+    /** Runs a command from the given source and returns its success, return value, and output lines. */
+    static JsonObject runCommand(MinecraftServer server, CommandSourceStack source, String rawCommand) {
+        List<String> lines = new ArrayList<>();
+        AtomicBoolean succeeded = new AtomicBoolean(false);
+        AtomicInteger returnValue = new AtomicInteger(0);
 
-            CommandSource capturingSource = new CommandSource() {
-                @Override
-                public void sendSystemMessage(Component component) {
-                    lines.add(component.getString());
-                }
-
-                @Override
-                public boolean acceptsSuccess() {
-                    return true;
-                }
-
-                @Override
-                public boolean acceptsFailure() {
-                    return true;
-                }
-
-                @Override
-                public boolean shouldInformAdmins() {
-                    return false;
-                }
-            };
-
-            CommandSourceStack sourceStack = server.createCommandSourceStack()
-                .withPermission(Commands.LEVEL_OWNERS)
-                .withSource(capturingSource)
-                .withCallback((context, success, value) -> {
-                    succeeded.set(success);
-                    returnValue.set(value);
-                });
-
-            server.getCommands().performPrefixedCommand(sourceStack, rawCommand);
-
-            JsonArray output = new JsonArray();
-            for (String line : lines) {
-                output.add(line);
+        CommandSource capturingSource = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component component) {
+                lines.add(component.getString());
             }
 
-            JsonObject result = new JsonObject();
-            result.addProperty("command", rawCommand);
-            result.addProperty("success", succeeded.get());
-            result.addProperty("returnValue", returnValue.get());
-            result.add("output", output);
-            return result;
-        });
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+
+        CommandSourceStack sourceStack = source
+            .withSource(capturingSource)
+            .withCallback((context, success, value) -> {
+                succeeded.set(success);
+                returnValue.set(value);
+            });
+
+        server.getCommands().performPrefixedCommand(sourceStack, rawCommand);
+
+        JsonArray output = new JsonArray();
+        for (String line : lines) {
+            output.add(line);
+        }
+
+        JsonObject result = new JsonObject();
+        result.addProperty("command", rawCommand);
+        result.addProperty("success", succeeded.get());
+        result.addProperty("returnValue", returnValue.get());
+        result.add("output", output);
+        return result;
     }
 }
