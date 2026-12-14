@@ -9,7 +9,6 @@ import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.Objects;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -17,10 +16,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Registers player inventory, entity combat/interaction, and block-breaking tools
+ * Registers player inventory, entity combat, and entity interaction tools
  * covering actions that Minecraft server console commands cannot perform.
  */
 final class InventoryCombatTools {
@@ -35,7 +33,6 @@ final class InventoryCombatTools {
         registry.register(new DropItemTool(runner, manager));
         registry.register(new AttackEntityTool(runner, manager));
         registry.register(new InteractEntityTool(runner, manager));
-        registry.register(new BreakBlockTool(runner, manager));
     }
 
     private static final class SelectSlotTool implements SaddleTool {
@@ -211,61 +208,6 @@ final class InventoryCombatTools {
                 result.addProperty("targetType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
                 result.addProperty("hand", handName);
                 result.addProperty("interactionResult", interaction.name());
-                return result;
-            });
-        }
-    }
-
-    private static final class BreakBlockTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private BreakBlockTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_BREAK_BLOCK;
-        }
-
-        @Override
-        public String description() {
-            return "Breaks a block via ServerPlayerGameMode.destroyBlock; fails with invalid_args if the block is out of vanilla reach (args: name, x, y, z, optional ignoreReach)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            int x = ToolArgs.requireInt(args, "x");
-            int y = ToolArgs.requireInt(args, "y");
-            int z = ToolArgs.requireInt(args, "z");
-            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                BlockPos pos = new BlockPos(x, y, z);
-                if (!ignoreReach) {
-                    SimulatedPlayerManager.requireBlockInReach(player, pos);
-                }
-                BlockState beforeState = player.serverLevel().getBlockState(pos);
-                String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
-
-                boolean destroyed = player.gameMode.destroyBlock(pos);
-                if (destroyed) {
-                    player.swing(InteractionHand.MAIN_HAND, true);
-                }
-
-                BlockState afterState = player.serverLevel().getBlockState(pos);
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("x", x);
-                result.addProperty("y", y);
-                result.addProperty("z", z);
-                result.addProperty("destroyed", destroyed);
-                result.addProperty("previousBlock", previousBlock);
-                result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
                 return result;
             });
         }

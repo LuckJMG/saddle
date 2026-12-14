@@ -44,7 +44,7 @@ final class PlayerActionTools {
         Objects.requireNonNull(manager, "manager");
 
         registry.register(new WalkTool(runner, manager));
-        registry.register(new MineTool(runner, manager));
+        registry.register(new BreakBlockTool(runner, manager));
         registry.register(new WaitActionTool(runner, manager));
         registry.register(new CancelActionTool(runner, manager));
     }
@@ -79,33 +79,72 @@ final class PlayerActionTools {
         }
     }
 
-    private static final class MineTool implements SaddleTool {
+    private static final class BreakBlockTool implements SaddleTool {
         private final ServerThreadRunner runner;
         private final SimulatedPlayerManager manager;
 
-        private MineTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+        private BreakBlockTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
             this.runner = runner;
             this.manager = manager;
         }
 
         @Override
         public String name() {
-            return StandardTools.PLAYER_MINE;
+            return StandardTools.PLAYER_BREAK_BLOCK;
         }
 
         @Override
         public String description() {
-            return "Starts to mine a block with the held item at the real destroy speed; wait with player.wait_action (args: name, x, y, z, optional face, maxTicks 1..6000)";
+            return "Breaks one block; the default mode starts to mine it with the held item at the real destroy speed and ends with player.wait_action, and instant true breaks it at once; a block out of vanilla reach fails with invalid_args unless ignoreReach is true (args: name, x, y, z, optional face, maxTicks 1..6000, instant, ignoreReach)";
         }
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = ToolArgs.requireString(args, "name");
-            BlockPos pos = new BlockPos(ToolArgs.requireInt(args, "x"), ToolArgs.requireInt(args, "y"), ToolArgs.requireInt(args, "z"));
-            String face = ToolArgs.optionalString(args, "face");
+            int x = ToolArgs.requireInt(args, "x");
+            int y = ToolArgs.requireInt(args, "y");
+            int z = ToolArgs.requireInt(args, "z");
+            boolean instant = ToolArgs.optionalBoolean(args, "instant", false);
+            if (instant && (args.has("face") || args.has("maxTicks"))) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "'face' and 'maxTicks' apply only to the default mining mode, so they cannot be set with instant true"
+                );
+            }
+            String face = instant ? null : ToolArgs.optionalString(args, "face");
             Direction direction = face != null ? Direction.byName(ToolArgs.parseFaceName(face)) : null;
-            int maxTicks = ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
-            return runner.run(server -> manager.startAction(name, new MineAction(pos, direction, maxTicks)));
+            int maxTicks = instant ? 0 : ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
+            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
+            BlockPos pos = new BlockPos(x, y, z);
+
+            return runner.run(server -> {
+                ServerPlayer player = manager.requirePlayer(name);
+                if (!ignoreReach) {
+                    SimulatedPlayerManager.requireBlockInReach(player, pos);
+                }
+                return instant ? breakAtOnce(player, pos) : manager.startAction(name, new MineAction(pos, direction, maxTicks));
+            });
+        }
+
+        private static JsonObject breakAtOnce(ServerPlayer player, BlockPos pos) {
+            BlockState beforeState = player.serverLevel().getBlockState(pos);
+            String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
+
+            boolean destroyed = player.gameMode.destroyBlock(pos);
+            if (destroyed) {
+                player.swing(InteractionHand.MAIN_HAND, true);
+            }
+
+            BlockState afterState = player.serverLevel().getBlockState(pos);
+            JsonObject result = new JsonObject();
+            result.addProperty("name", player.getGameProfile().getName());
+            result.addProperty("x", pos.getX());
+            result.addProperty("y", pos.getY());
+            result.addProperty("z", pos.getZ());
+            result.addProperty("destroyed", destroyed);
+            result.addProperty("previousBlock", previousBlock);
+            result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
+            return result;
         }
     }
 
@@ -305,7 +344,7 @@ final class PlayerActionTools {
 
         @Override
         public String kind() {
-            return "mine";
+            return "break_block";
         }
 
         @Override
@@ -336,9 +375,6 @@ final class PlayerActionTools {
         private JsonObject start(ServerPlayer player, ServerLevel level, BlockState state) {
             if (state.isAir()) {
                 return result("failed", "Block is air", state);
-            }
-            if (!player.canInteractWithBlock(pos, 1.0)) {
-                return result("failed", "Block is out of reach", state);
             }
             if (!player.isCreative() && state.getDestroyProgress(player, level, pos) <= 0.0F) {
                 return result("failed", "Block cannot be mined", state);

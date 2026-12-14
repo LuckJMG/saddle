@@ -33,7 +33,6 @@ var expectedStandardTools = []string{
 	"player.attack_entity",
 	"player.interact_entity",
 	"player.break_block",
-	"player.mine",
 	"player.wait_action",
 	"player.cancel_action",
 	"container.state",
@@ -367,7 +366,7 @@ func TestAdapterContract(t *testing.T) {
 	}
 	firstBlock := blocks[0].(map[string]any)
 	broken := callOK("player.break_block", fmt.Sprintf(
-		`{"name":"%s","x":%d,"y":%d,"z":%d}`,
+		`{"name":"%s","x":%d,"y":%d,"z":%d,"instant":true}`,
 		botA, int(firstBlock["x"].(float64)), int(firstBlock["y"].(float64)), int(firstBlock["z"].(float64)),
 	))
 	if broken["destroyed"] != true || broken["block"] != "minecraft:air" {
@@ -383,9 +382,10 @@ func TestAdapterContract(t *testing.T) {
 	callExpectErr("player.interact_block", "{"+farBlock+"}", "invalid_args")
 	callOK("player.interact_block", "{"+farBlock+`,"ignoreReach":true}`)
 	callExpectErr("player.break_block", "{"+farBlock+"}", "invalid_args")
-	if farBroken := callOK("player.break_block", "{"+farBlock+`,"ignoreReach":true}`); farBroken["destroyed"] != true {
+	if farBroken := callOK("player.break_block", "{"+farBlock+`,"instant":true,"ignoreReach":true}`); farBroken["destroyed"] != true {
 		t.Fatalf("expected player.break_block with ignoreReach to break the far block, got %v", farBroken)
 	}
+	callExpectErr("player.break_block", "{"+farBlock+`,"instant":true,"face":"up"}`, "invalid_args")
 
 	// world.entity_count: a small query without a radius limit.
 	playerCount := callOK("world.entity_count", `{"dimension":"minecraft:overworld","type":"minecraft:player"}`)
@@ -398,7 +398,8 @@ func TestAdapterContract(t *testing.T) {
 	}
 	callExpectErr("world.entity_count", `{"type":"minecraft:not_an_entity"}`, "invalid_args")
 
-	// player.mine with player.wait_action and player.cancel_action: survival mining takes real ticks.
+	// player.break_block in the default mining mode, with player.wait_action and player.cancel_action:
+	// survival mining takes real ticks.
 	callExpectErr("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB), "invalid_args")
 	// botB respawned earlier, so read its current position.
 	posB := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB))
@@ -409,9 +410,9 @@ func TestAdapterContract(t *testing.T) {
 	})
 	callOK("server.command", fmt.Sprintf(`{"command":"clear %s"}`, botB))
 	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, mineX, my, mz))
-	started := callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
-	if started["status"] != "running" || started["action"] != "mine" {
-		t.Fatalf("unexpected player.mine start result: %v", started)
+	started := callOK("player.break_block", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
+	if started["status"] != "running" || started["action"] != "break_block" {
+		t.Fatalf("unexpected player.break_block start result: %v", started)
 	}
 	callOK("server.wait_ticks", `{"ticks":5}`)
 	canceled := callOK("player.cancel_action", fmt.Sprintf(`{"name":"%s"}`, botB))
@@ -429,20 +430,23 @@ func TestAdapterContract(t *testing.T) {
 	// Coarse dirt breaks by hand in 15 ticks, and the action ends after the 5-tick destroy delay.
 	// Grass does not spread onto coarse dirt, so the block cannot change during the mining.
 	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:coarse_dirt"}`, mineX, my, mz))
-	callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
+	callOK("player.break_block", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
 	mined := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
 	if mined["status"] != "completed" || mined["minedBlock"] != "minecraft:coarse_dirt" || mined["block"] != "minecraft:air" {
-		t.Fatalf("unexpected player.mine result: %v", mined)
+		t.Fatalf("unexpected player.break_block result: %v", mined)
 	}
 	if ticks := int(mined["ticks"].(float64)); ticks < 18 || ticks > 25 {
 		t.Fatalf("expected coarse dirt to take about 20 ticks with the destroy delay, got %d", ticks)
 	}
-	far := callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mx+20, my, mz))
-	if far["status"] != "running" {
-		t.Fatalf("unexpected player.mine start result: %v", far)
+	// The default mode checks the reach at call time, and ignoreReach lets the action start,
+	// where the server then refuses to break a block out of reach.
+	farArgs := fmt.Sprintf(`"name":"%s","x":%d,"y":%d,"z":%d`, botB, mx+20, my, mz)
+	callExpectErr("player.break_block", "{"+farArgs+"}", "invalid_args")
+	if farStart := callOK("player.break_block", "{"+farArgs+`,"ignoreReach":true}`); farStart["status"] != "running" {
+		t.Fatalf("unexpected player.break_block start result out of reach with ignoreReach: %v", farStart)
 	}
 	if farRes := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); farRes["status"] != "failed" {
-		t.Fatalf("expected a failed mine action out of reach, got %v", farRes)
+		t.Fatalf("expected a failed mining action out of reach with ignoreReach, got %v", farRes)
 	}
 
 	// player.walk: a course high above botB with a 1-block step and a 4-block drop onto a lower floor.

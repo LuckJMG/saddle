@@ -141,9 +141,8 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.drop_item` | Drops one item or the full held stack. |
 | `player.attack_entity` | Attacks an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.interact_entity` | Interacts with an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
-| `player.break_block` | Breaks a block at once. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
-| `player.mine` | Starts to mine a block with the held item at the real destroy speed, through the vanilla destroy actions. The action ends when the block breaks, plus the 5-tick destroy delay of the client. |
-| `player.wait_action` | Waits until the current or last action (`player.walk` or `player.mine`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
+| `player.break_block` | Mines a block through the vanilla destroy actions with the held item at the real destroy speed. The default mode returns `running`, and `player.wait_action` returns the result after the block breaks and the 5-tick destroy delay of the client. With `instant: true`, the block breaks at once in the same call. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. `face` and `maxTicks` apply only to the default mode. |
+| `player.wait_action` | Waits until the current or last action (`player.walk` or `player.break_block`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
 | `player.cancel_action` | Cancels the running action of a simulated player. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
