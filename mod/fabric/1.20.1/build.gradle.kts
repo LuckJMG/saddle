@@ -19,6 +19,9 @@ loom {
             programArg("--nogui")
             property("saddle.enabled", "true")
         }
+        named("client") {
+            property("saddle.enabled", "true")
+        }
     }
 }
 

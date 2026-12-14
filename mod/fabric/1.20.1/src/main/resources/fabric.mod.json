@@ -9,6 +9,9 @@
   "entrypoints": {
     "main": [
       "dev.saddle.fabric.SaddleFabricMod"
+    ],
+    "client": [
+      "dev.saddle.fabric.client.SaddleFabricClientMod"
     ]
   },
   "depends": {

@@ -49,7 +49,7 @@ Before you use Saddle, make sure that you have these tools installed:
 
 * Go 1.22 or newer to build the Saddle command-line interface (CLI).
 * Java 21 for the NeoForge 1.21.1 mod or Java 17 for the Fabric 1.20.1 mod. If the matching JDK is not installed locally, the Gradle wrapper downloads it automatically.
-* A local NeoForge 1.21.1 or Fabric 1.20.1 Minecraft server, and optionally a NeoForge 1.21.1 client, for live testing.
+* A local NeoForge 1.21.1 or Fabric 1.20.1 Minecraft server, and optionally a client, for live testing.
 
 ## Instructions for using Saddle
 
