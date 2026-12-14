@@ -175,7 +175,7 @@ The client bridge is part of the same Saddle jar. When you enable Saddle in a Mi
 
 ## Contributing guidelines
 
-Keep changes small, follow Conventional Commits, and run the Go and Gradle test suites before you commit.
+Keep changes small, follow Conventional Commits, and follow the tool design principles in [AGENTS.md](AGENTS.md) (do not duplicate vanilla commands or existing tools, keep built-in tools mod-agnostic, enforce vanilla reach checks, keep JSON output schemas consistent, and never patch vanilla Minecraft behavior). Run the Go and Gradle test suites before you commit.
 
 ```sh
 cd cli && go test ./...
