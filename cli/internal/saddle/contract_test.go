@@ -315,12 +315,18 @@ func TestAdapterContract(t *testing.T) {
 	bx, _ := resetA["x"].(float64)
 	by, _ := resetA["y"].(float64)
 	bz, _ := resetA["z"].(float64)
+	// The respawn point can have grass or snow at the feet, so build known ground: air at the feet and stone below.
+	// math.Floor gives the block that holds a negative coordinate, and int() truncates toward zero.
+	feetX, feetY, feetZ := int(math.Floor(bx)), int(math.Floor(by)), int(math.Floor(bz))
+	groundY := feetY - 1
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:air"}`, feetX, feetY, feetZ))
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, feetX, groundY, feetZ))
 	callOK("server.command", fmt.Sprintf(`{"command":"tp %s %f %f %f facing %f %f %f"}`, botA, bx, by, bz, bx, by-4, bz))
 
 	// The respawn leaves botA not sneaking, so the override must report true and then restore false.
 	interacted := callOK("player.interact_block", fmt.Sprintf(
 		`{"name":"%s","x":%d,"y":%d,"z":%d,"face":"up","sneaking":true}`,
-		botA, int(bx), int(by)-1, int(bz),
+		botA, feetX, groundY, feetZ,
 	))
 	if interacted["sneaking"] != true || interacted["interactionResult"] == nil {
 		t.Fatalf("unexpected player.interact_block result: %v", interacted)
@@ -333,9 +339,8 @@ func TestAdapterContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected player.state lookingAt for %s, got %v", botA, stateAfterOverride)
 	}
-	// A partial block such as a snow layer holds the feet, so the block in view is at the feet or below them.
-	if lookY := int(lookingAt["y"].(float64)); lookY < int(math.Floor(by))-1 || lookY > int(math.Floor(by)) || lookingAt["face"] != "up" {
-		t.Fatalf("expected player.state lookingAt to report the block below %s, got %v", botA, stateAfterOverride["lookingAt"])
+	if lookingAt["block"] != "minecraft:stone" || int(lookingAt["y"].(float64)) != groundY || lookingAt["face"] != "up" {
+		t.Fatalf("expected player.state lookingAt to report the stone below %s at y %d, got %v", botA, groundY, stateAfterOverride["lookingAt"])
 	}
 	callOK("server.command", fmt.Sprintf(`{"command":"effect give %s minecraft:speed 30 1"}`, botA))
 	callOK("server.command", fmt.Sprintf(`{"command":"experience add %s 3 levels"}`, botA))
