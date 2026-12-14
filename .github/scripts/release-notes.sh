@@ -20,16 +20,20 @@ repo="${GITHUB_REPOSITORY:-$(git remote get-url origin | sed -E 's#^(git@[^:]+:|
 server="${GITHUB_SERVER_URL:-https://github.com}"
 
 breaking="" features="" fixes="" other=""
-conventional_re='^([a-z]+)(\([^)]*\))?!?:'
+conventional_re='^([a-z]+)(\([^)]*\))?(!?): (.*)$'
 # Each record is "hash<US>subject<US>body<RS>", because a body can hold newlines.
 while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   hash="${hash#$'\n'}"
   type=""
+  bang=""
+  description="$subject"
   if [[ "$subject" =~ $conventional_re ]]; then
     type="${BASH_REMATCH[1]}"
+    bang="${BASH_REMATCH[3]}"
+    description="${BASH_REMATCH[4]}"
   fi
-  entry="- $(sed -E 's/^[a-z]+(\([^)]*\))?!?: //' <<<"$subject") (${hash})"$'\n'
-  if [[ "$subject" =~ ^[a-z]+(\([^\)]*\))?!: ]] || [[ "$body" == *"BREAKING CHANGE"* ]]; then
+  entry="- ${description} (${hash})"$'\n'
+  if [[ -n "$bang" ]] || [[ "$body" == *"BREAKING CHANGE"* ]]; then
     breaking+="$entry"
   elif [[ "$type" == "feat" ]]; then
     features+="$entry"
