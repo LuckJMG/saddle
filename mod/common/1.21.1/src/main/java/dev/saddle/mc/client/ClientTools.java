@@ -51,7 +51,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Registers client-side Saddle tools (status, connect, disconnect, screenshot,
- * keybinds, key input, client-only screen inspection/interaction, quit, and captured logs).
+ * keybinds, key input, camera look, client-only screen inspection/interaction,
+ * resource reload, quit, and captured logs).
  */
 final class ClientTools {
     private static final int DEFAULT_MC_PORT = 25565;
@@ -84,7 +85,7 @@ final class ClientTools {
     }
 
     /**
-     * Tracks timed key holds on the client thread and releases them on ClientTickEvent.Post.
+     * Tracks timed key holds on the client thread and releases them via SaddleClientBridge.tick().
      */
     static final class KeyHoldTracker {
         private final Map<InputConstants.Key, Integer> heldKeys = new HashMap<>();

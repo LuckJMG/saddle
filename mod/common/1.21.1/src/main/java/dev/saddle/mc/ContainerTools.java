@@ -69,7 +69,7 @@ final class ContainerTools {
                 result.addProperty("containerId", menu.containerId);
                 result.addProperty("menuType", resolveMenuType(player, menu));
                 result.addProperty("slotCount", menu.slots.size());
-                result.add("carried", stackToJson(menu.getCarried()));
+                result.add("carried", SimulatedPlayerManager.itemJson(menu.getCarried()));
 
                 JsonArray slotsJson = new JsonArray();
                 for (int i = 0; i < menu.slots.size(); i++) {
@@ -78,7 +78,7 @@ final class ContainerTools {
                     if (!includeEmpty && stack.isEmpty()) {
                         continue;
                     }
-                    JsonObject slotJson = stackToJson(stack);
+                    JsonObject slotJson = SimulatedPlayerManager.itemJson(stack);
                     slotJson.addProperty("slot", i);
                     slotsJson.add(slotJson);
                 }
@@ -129,9 +129,9 @@ final class ContainerTools {
                 result.addProperty("slot", slot);
                 result.addProperty("button", button);
                 result.addProperty("clickType", clickTypeName);
-                result.add("carried", stackToJson(menu.getCarried()));
+                result.add("carried", SimulatedPlayerManager.itemJson(menu.getCarried()));
                 if (slot >= 0 && slot < menu.slots.size()) {
-                    result.add("slotItem", stackToJson(menu.slots.get(slot).getItem()));
+                    result.add("slotItem", SimulatedPlayerManager.itemJson(menu.slots.get(slot).getItem()));
                 }
                 return result;
             });
@@ -186,13 +186,6 @@ final class ContainerTools {
         } catch (UnsupportedOperationException e) {
             return "unknown";
         }
-    }
-
-    private static JsonObject stackToJson(ItemStack stack) {
-        JsonObject obj = new JsonObject();
-        obj.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-        obj.addProperty("count", stack.getCount());
-        return obj;
     }
 
     private static ClickType toClickType(String name) {

@@ -33,24 +33,12 @@ final class SimulatedPlayerConnection extends Connection {
     private boolean respawnRequested = false;
     private boolean teleportPending = false;
     private int pendingTeleportId;
-    private PacketListener listener;
     private Component disconnectedReason;
 
     SimulatedPlayerConnection() {
         super(PacketFlow.SERVERBOUND);
         // Attaching this handler invokes Connection.channelActive, populating Connection.channel and address.
         this.embeddedChannel = new EmbeddedChannel(this);
-    }
-
-    @Override
-    public void setListener(PacketListener packetListener) {
-        this.listener = packetListener;
-        super.setListener(packetListener);
-    }
-
-    @Override
-    public PacketListener getPacketListener() {
-        return listener;
     }
 
     @Override
@@ -75,7 +63,7 @@ final class SimulatedPlayerConnection extends Connection {
     @Override
     public void send(Packet<?> packet, PacketSendListener sendListener) {
         if (packet instanceof ClientboundKeepAlivePacket keepAlive
-            && listener instanceof ServerGamePacketListenerImpl gameListener) {
+            && getPacketListener() instanceof ServerGamePacketListenerImpl gameListener) {
             gameListener.handleKeepAlive(new ServerboundKeepAlivePacket(keepAlive.getId()));
         } else if (packet instanceof ClientboundSystemChatPacket systemChat) {
             String kind = systemChat.overlay() ? "actionbar" : "system";
@@ -128,6 +116,7 @@ final class SimulatedPlayerConnection extends Connection {
             return;
         }
         disconnectionHandled = true;
+        PacketListener listener = getPacketListener();
         if (listener != null) {
             Component reason = disconnectedReason != null
                 ? disconnectedReason
@@ -138,6 +127,7 @@ final class SimulatedPlayerConnection extends Connection {
 
     @Override
     public void tick() {
+        PacketListener listener = getPacketListener();
         if (connected && teleportPending && listener instanceof ServerGamePacketListenerImpl gameListener) {
             teleportPending = false;
             gameListener.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(pendingTeleportId));

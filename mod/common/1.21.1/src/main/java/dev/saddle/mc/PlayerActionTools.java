@@ -105,13 +105,14 @@ final class PlayerActionTools {
             int y = ToolArgs.requireInt(args, "y");
             int z = ToolArgs.requireInt(args, "z");
             boolean instant = ToolArgs.optionalBoolean(args, "instant", false);
-            if (instant && (args.has("face") || args.has("maxTicks"))) {
+            String face = ToolArgs.optionalString(args, "face");
+            Integer rawMaxTicks = ToolArgs.optionalInt(args, "maxTicks");
+            if (instant && (face != null || rawMaxTicks != null)) {
                 throw new ToolException(
                     StandardTools.ERR_INVALID_ARGS,
                     "'face' and 'maxTicks' apply only to the default mining mode, so they cannot be set with instant true"
                 );
             }
-            String face = instant ? null : ToolArgs.optionalString(args, "face");
             Direction direction = face != null ? Direction.byName(ToolArgs.parseFaceName(face)) : null;
             int maxTicks = instant ? 0 : ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
             boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
@@ -334,13 +335,20 @@ final class PlayerActionTools {
      * The server checks the same progress formula, so STOP succeeds at the first tick where progress reaches 1.
      */
     private static final class MineAction implements SimulatedPlayerManager.PlayerAction {
+        private enum Phase {
+            READY,
+            MINING,
+            COOLDOWN
+        }
+
         private final BlockPos pos;
         private final Direction requestedFace;
         private final int maxTicks;
+        private Phase phase = Phase.READY;
         private Direction face;
         private BlockState target;
-        private int miningTicks = -1;
-        private int delayTicks = -1;
+        private int miningTicks;
+        private int delayTicks;
         private JsonObject outcome;
 
         private MineAction(BlockPos pos, Direction requestedFace, int maxTicks) {
@@ -357,13 +365,14 @@ final class PlayerActionTools {
         @Override
         public JsonObject tick(ServerPlayer player) {
             ServerLevel level = player.serverLevel();
-            if (delayTicks >= 0) {
-                return --delayTicks <= 0 ? outcome : null;
-            }
-            BlockState state = level.getBlockState(pos);
-            if (miningTicks < 0) {
-                return start(player, level, state);
-            }
+            return switch (phase) {
+                case COOLDOWN -> --delayTicks <= 0 ? outcome : null;
+                case READY -> start(player, level, level.getBlockState(pos));
+                case MINING -> tickMining(player, level, level.getBlockState(pos));
+            };
+        }
+
+        private JsonObject tickMining(ServerPlayer player, ServerLevel level, BlockState state) {
             if (state != target) {
                 return result("failed", "Block changed while mining", state);
             }
@@ -397,6 +406,7 @@ final class PlayerActionTools {
             player.setXRot(look.pitch());
             player.setYHeadRot(look.yaw());
 
+            phase = Phase.MINING;
             miningTicks = 0;
             player.swing(InteractionHand.MAIN_HAND);
             player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face, level.getMaxBuildHeight(), 0);
@@ -410,6 +420,7 @@ final class PlayerActionTools {
             }
             outcome = result("completed", null, after);
             delayTicks = DESTROY_DELAY_TICKS;
+            phase = Phase.COOLDOWN;
             return null;
         }
 
@@ -425,7 +436,7 @@ final class PlayerActionTools {
 
         @Override
         public void cancel(ServerPlayer player) {
-            if (miningTicks >= 0 && delayTicks < 0) {
+            if (phase == Phase.MINING) {
                 player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, face, player.serverLevel().getMaxBuildHeight(), 0);
             }
         }

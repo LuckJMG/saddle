@@ -161,11 +161,9 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!stack.isEmpty()) {
-                JsonObject itemJson = new JsonObject();
-                itemJson.addProperty("slot", slot);
-                itemJson.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-                itemJson.addProperty("count", stack.getCount());
-                inventoryJson.add(itemJson);
+                JsonObject slotJson = itemJson(stack);
+                slotJson.addProperty("slot", slot);
+                inventoryJson.add(slotJson);
             }
         }
         result.add("inventory", inventoryJson);
@@ -220,7 +218,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         return effectsJson;
     }
 
-    private static JsonObject itemJson(ItemStack stack) {
+    static JsonObject itemJson(ItemStack stack) {
         JsonObject json = new JsonObject();
         json.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         json.addProperty("count", stack.getCount());
@@ -348,6 +346,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         ServerPlayer player = entry.player();
         JsonObject outcome;
         if (player.isDeadOrDying()) {
+            run.action.cancel(player);
             outcome = actionStatus("failed", "Player died");
         } else {
             try {

@@ -35,7 +35,7 @@ public final class SaddleServerBridge {
         );
     }
 
-    private final SimulatedPlayerManager.PlayerPlacer playerPlacer;
+    private final PlayerPlacer playerPlacer;
     private BridgeServer bridgeServer;
     private SimulatedPlayerManager playerManager;
     private TickWaiter tickWaiter;
@@ -45,7 +45,7 @@ public final class SaddleServerBridge {
     }
 
     public SaddleServerBridge(PlayerPlacer playerPlacer) {
-        this.playerPlacer = playerPlacer != null ? playerPlacer::place : null;
+        this.playerPlacer = playerPlacer;
     }
 
     public void installEarlyLogCapture() {

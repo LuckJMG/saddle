@@ -28,7 +28,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Registers simulated-player movement, block/item interaction, and nearby world inspection tools.
+ * Registers simulated-player block/item interaction and nearby world inspection tools.
  */
 final class WorldActionTools {
     static final int DEFAULT_RADIUS = 8;
@@ -83,7 +83,7 @@ final class WorldActionTools {
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
-                Direction face = toDirection(faceName);
+                Direction face = Objects.requireNonNull(Direction.byName(faceName));
                 InteractionHand hand = toHand(handName);
                 BlockPos pos = new BlockPos(x, y, z);
                 if (!ignoreReach) {
@@ -261,6 +261,12 @@ final class WorldActionTools {
             Double x = ToolArgs.optionalDouble(args, "x");
             Double y = ToolArgs.optionalDouble(args, "y");
             Double z = ToolArgs.optionalDouble(args, "z");
+            if (playerName != null && (dimension != null || x != null || y != null || z != null)) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Do not combine 'player' with 'dimension', 'x', 'y', or 'z'"
+                );
+            }
             if (playerName == null && (x == null || y == null || z == null)) {
                 throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Provide either 'player' or all of 'x', 'y', 'z'");
             }
@@ -385,11 +391,13 @@ final class WorldActionTools {
             String type = ToolArgs.optionalString(args, "type");
 
             return runner.run(server -> {
+                String normalizedType = null;
                 if (type != null) {
                     ResourceLocation typeId = ResourceLocation.tryParse(type);
                     if (typeId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(typeId)) {
                         throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Unknown entity type: " + type);
                     }
+                    normalizedType = typeId.toString();
                 }
                 Iterable<ServerLevel> levels = dimension != null
                     ? List.of(SimulatedPlayerManager.resolveLevel(server, dimension))
@@ -400,7 +408,7 @@ final class WorldActionTools {
                 for (ServerLevel level : levels) {
                     for (Entity entity : level.getAllEntities()) {
                         String entityType = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
-                        if (type == null || type.equals(entityType)) {
+                        if (normalizedType == null || normalizedType.equals(entityType)) {
                             counts.merge(entityType, 1, Integer::sum);
                             total++;
                         }
@@ -411,7 +419,7 @@ final class WorldActionTools {
                 counts.forEach(countsJson::addProperty);
                 JsonObject result = new JsonObject();
                 result.addProperty("dimension", dimension);
-                result.addProperty("type", type);
+                result.addProperty("type", normalizedType);
                 result.addProperty("total", total);
                 result.add("counts", countsJson);
                 return result;
@@ -421,17 +429,5 @@ final class WorldActionTools {
 
     private static InteractionHand toHand(String handName) {
         return "off".equals(handName) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-    }
-
-    private static Direction toDirection(String faceName) {
-        return switch (faceName) {
-            case "down" -> Direction.DOWN;
-            case "up" -> Direction.UP;
-            case "north" -> Direction.NORTH;
-            case "south" -> Direction.SOUTH;
-            case "west" -> Direction.WEST;
-            case "east" -> Direction.EAST;
-            default -> throw new IllegalStateException("Unexpected face: " + faceName);
-        };
     }
 }
