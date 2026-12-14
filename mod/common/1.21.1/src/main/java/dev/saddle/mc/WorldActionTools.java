@@ -2,7 +2,6 @@ package dev.saddle.mc;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.StandardTools;
@@ -534,8 +533,6 @@ final class WorldActionTools {
                 result.addProperty("block", BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 if (blockEntity == null) {
-                    result.add("blockEntity", JsonNull.INSTANCE);
-                    result.add("nbt", JsonNull.INSTANCE);
                     result.addProperty("truncated", false);
                     return result;
                 }

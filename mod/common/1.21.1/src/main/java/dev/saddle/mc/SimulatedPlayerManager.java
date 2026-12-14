@@ -1,7 +1,6 @@
 package dev.saddle.mc;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import dev.saddle.core.MessageBuffer;
@@ -229,8 +228,6 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             lookingAt.addProperty("face", blockHit.getDirection().getName());
             lookingAt.addProperty("block", BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(pos).getBlock()).toString());
             result.add("lookingAt", lookingAt);
-        } else {
-            result.add("lookingAt", JsonNull.INSTANCE);
         }
         return result;
     }

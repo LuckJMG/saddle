@@ -128,7 +128,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `server.wait_ticks` | Waits for a number of server ticks. |
 | `player.spawn` | Spawns a simulated player. On Minecraft 1.21.1, the optional `viewDistance` (2 to 32 chunks, default: the server view distance) sets the entity tracking range. |
 | `player.list` | Lists the simulated players. |
-| `player.state` | Returns the position, health, food, inventory, held items, experience, effects, and the block in view (`lookingAt`) of a simulated player. |
+| `player.state` | Returns the position, health, food, inventory, held items, experience, effects, and the block in view of a simulated player. The `lookingAt` field is absent if no block is within reach. |
 | `player.chat` | Sends a chat message as a simulated player through the vanilla chat handler, so the chat events of the loader fire. The server must not enforce secure chat profiles. |
 | `player.messages` | Returns the chat and action bar messages that a simulated player received. |
 | `player.despawn` | Disconnects a simulated player. |
@@ -148,7 +148,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.cancel_action` | Cancels the running action of a simulated player. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
-| `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. |
+| `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. The `blockEntity` and `nbt` fields are absent if the block has no block entity. |
 | `container.state` | Returns the slots of the open container. |
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |

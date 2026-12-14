@@ -220,7 +220,7 @@ func TestAdapterContract(t *testing.T) {
 	}
 
 	stateA := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
-	for _, field := range []string{"x", "y", "z", "yaw", "pitch", "health", "foodLevel", "isAlive", "sneaking", "isUsingItem", "selectedSlot", "inventory", "heldItem", "offhandItem", "experienceLevel", "experienceProgress", "totalExperience", "effects", "lookingAt"} {
+	for _, field := range []string{"x", "y", "z", "yaw", "pitch", "health", "foodLevel", "isAlive", "sneaking", "isUsingItem", "selectedSlot", "inventory", "heldItem", "offhandItem", "experienceLevel", "experienceProgress", "totalExperience", "effects"} {
 		if _, exists := stateA[field]; !exists {
 			t.Fatalf("player.state missing field %q: %v", field, stateA)
 		}
