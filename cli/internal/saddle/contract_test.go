@@ -434,9 +434,10 @@ func TestAdapterContract(t *testing.T) {
 		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:air"}`, x0-1, floorY-4, z0-1, x0+11, floorY+4, z0+1))
 	})
 	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:air"}`, x0-1, floorY-4, z0-1, x0+11, floorY+4, z0+1))
-	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0, floorY, z0, x0+6, floorY, z0))
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0, floorY, z0-1, x0+6, floorY, z0+1))
 	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, x0+3, floorY+1, z0))
-	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+7, floorY-4, z0, x0+10, floorY-4, z0))
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+7, floorY-4, z0-1, x0+10, floorY-4, z0+1))
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+6, floorY-3, z0-1, x0+6, floorY, z0+1))
 	callOK("player.move", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
 	walkStart := callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+9.5, floorY-3, float64(z0)+0.5))
 	if walkStart["status"] != "running" || walkStart["action"] != "walk" {
@@ -453,7 +454,7 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("expected fall damage after the 4-block drop, got health %v", landed["health"])
 	}
 	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
-	if blocked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); blocked["status"] != "failed" {
+	if blocked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); blocked["status"] != "failed" || blocked["reason"] != "Player is stuck" {
 		t.Fatalf("expected player.walk to fail against the 4-block wall, got %v", blocked)
 	}
 

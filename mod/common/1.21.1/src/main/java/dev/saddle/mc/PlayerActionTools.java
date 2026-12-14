@@ -178,14 +178,14 @@ final class PlayerActionTools {
         private static final double ARRIVAL_DISTANCE = 0.5;
         private static final double ARRIVAL_HEIGHT = 1.0;
         private static final int STUCK_TICKS = 40;
-        private static final double STUCK_DISTANCE_SQR = 0.05 * 0.05;
+        private static final double MIN_PROGRESS = 0.05;
 
         private final Vec3 target;
         private final boolean sprint;
         private final int maxTicks;
         private int ticks;
         private Vec3 motion;
-        private Vec3 progressPos;
+        private double bestDistance = Double.MAX_VALUE;
         private int ticksWithoutProgress;
 
         private WalkAction(Vec3 target, boolean sprint, int maxTicks) {
@@ -237,10 +237,12 @@ final class PlayerActionTools {
             player.doCheckFallDamage(moved.x, moved.y, moved.z, player.onGround());
             player.serverLevel().getChunkSource().move(player);
 
-            if (progressPos == null || player.position().distanceToSqr(progressPos) > STUCK_DISTANCE_SQR) {
-                progressPos = player.position();
+            // Count only ground ticks without horizontal progress, so a long fall or a jump does not count as stuck.
+            double distance = Math.hypot(target.x - player.getX(), target.z - player.getZ());
+            if (distance < bestDistance - MIN_PROGRESS) {
+                bestDistance = distance;
                 ticksWithoutProgress = 0;
-            } else if (++ticksWithoutProgress >= STUCK_TICKS) {
+            } else if (!arrived && player.onGround() && ++ticksWithoutProgress >= STUCK_TICKS) {
                 return result("failed", "Player is stuck", player);
             }
             return null;
