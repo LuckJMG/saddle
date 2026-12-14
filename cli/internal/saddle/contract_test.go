@@ -24,6 +24,8 @@ var expectedStandardTools = []string{
 	"player.interact_block",
 	"player.use_item",
 	"world.nearby",
+	"world.entity_count",
+	"world.block_entity",
 	"player.select_slot",
 	"player.drop_item",
 	"player.attack_entity",
@@ -306,6 +308,35 @@ func TestAdapterContract(t *testing.T) {
 	))
 	if broken["destroyed"] != true || broken["block"] != "minecraft:air" {
 		t.Fatalf("unexpected player.break_block result: %v", broken)
+	}
+
+	// world.entity_count and world.block_entity: small queries without a radius limit.
+	playerCount := callOK("world.entity_count", `{"dimension":"minecraft:overworld","type":"minecraft:player"}`)
+	if int(playerCount["total"].(float64)) < 2 {
+		t.Fatalf("expected at least 2 players in world.entity_count, got %v", playerCount)
+	}
+	allCount := callOK("world.entity_count", "")
+	if allCount["total"].(float64) < playerCount["total"].(float64) {
+		t.Fatalf("expected the count over all dimensions to include the players, got %v", allCount)
+	}
+	callExpectErr("world.entity_count", `{"type":"minecraft:not_an_entity"}`, "invalid_args")
+
+	chestX, chestY, chestZ := int(bx)+2, int(by)+3, int(bz)
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:chest"}`, chestX, chestY, chestZ))
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:air"}`, chestX, chestY, chestZ))
+	})
+	chest := callOK("world.block_entity", fmt.Sprintf(`{"x":%d,"y":%d,"z":%d}`, chestX, chestY, chestZ))
+	if chest["block"] != "minecraft:chest" || chest["blockEntity"] != "minecraft:chest" || chest["nbt"] == nil || chest["truncated"] != false {
+		t.Fatalf("unexpected world.block_entity result for a chest: %v", chest)
+	}
+	cut := callOK("world.block_entity", fmt.Sprintf(`{"x":%d,"y":%d,"z":%d,"maxLength":1}`, chestX, chestY, chestZ))
+	if cut["truncated"] != true || len(cut["nbt"].(string)) != 1 {
+		t.Fatalf("expected a truncated 1-character nbt, got %v", cut)
+	}
+	airBlock := callOK("world.block_entity", fmt.Sprintf(`{"x":%d,"y":%d,"z":%d}`, chestX, chestY+1, chestZ))
+	if airBlock["blockEntity"] != nil {
+		t.Fatalf("expected no block entity above the chest, got %v", airBlock)
 	}
 
 	// 9. Inventory and entity tools (use server.command /give to test real item drop).

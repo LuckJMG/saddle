@@ -2,6 +2,7 @@ package dev.saddle.mc;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.StandardTools;
@@ -9,16 +10,20 @@ import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,6 +39,8 @@ final class WorldActionTools {
     static final int MAX_BLOCKS_LIMIT = 2048;
     static final int MIN_HOLD_TICKS = 1;
     static final int MAX_HOLD_TICKS = 200;
+    static final int DEFAULT_MAX_NBT_LENGTH = 8192;
+    static final int MAX_NBT_LENGTH = 65536;
 
     private WorldActionTools() {}
 
@@ -46,6 +53,8 @@ final class WorldActionTools {
         registry.register(new InteractBlockTool(runner, manager));
         registry.register(new UseItemTool(runner, manager));
         registry.register(new NearbyTool(runner, manager));
+        registry.register(new EntityCountTool(runner));
+        registry.register(new BlockEntityTool(runner));
     }
 
     private static final class MoveTool implements SaddleTool {
@@ -423,6 +432,119 @@ final class WorldActionTools {
                     result.addProperty("blocksTruncated", truncated);
                 }
 
+                return result;
+            });
+        }
+    }
+
+    private static final class EntityCountTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+
+        private EntityCountTool(ServerThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.WORLD_ENTITY_COUNT;
+        }
+
+        @Override
+        public String description() {
+            return "Counts loaded entities by type in one dimension or in all dimensions (args: optional dimension, type)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            String type = ToolArgs.optionalString(args, "type");
+
+            return runner.run(server -> {
+                if (type != null) {
+                    ResourceLocation typeId = ResourceLocation.tryParse(type);
+                    if (typeId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(typeId)) {
+                        throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Unknown entity type: " + type);
+                    }
+                }
+                Iterable<ServerLevel> levels = dimension != null
+                    ? List.of(SimulatedPlayerManager.resolveLevel(server, dimension))
+                    : server.getAllLevels();
+
+                Map<String, Integer> counts = new TreeMap<>();
+                int total = 0;
+                for (ServerLevel level : levels) {
+                    for (Entity entity : level.getAllEntities()) {
+                        String entityType = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+                        if (type == null || type.equals(entityType)) {
+                            counts.merge(entityType, 1, Integer::sum);
+                            total++;
+                        }
+                    }
+                }
+
+                JsonObject countsJson = new JsonObject();
+                counts.forEach(countsJson::addProperty);
+                JsonObject result = new JsonObject();
+                result.addProperty("dimension", dimension);
+                result.addProperty("type", type);
+                result.addProperty("total", total);
+                result.add("counts", countsJson);
+                return result;
+            });
+        }
+    }
+
+    private static final class BlockEntityTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+
+        private BlockEntityTool(ServerThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.WORLD_BLOCK_ENTITY;
+        }
+
+        @Override
+        public String description() {
+            return "Returns the block and the block entity NBT (SNBT) at one loaded position (args: x, y, z, optional dimension, maxLength 1..65536)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            int x = ToolArgs.requireInt(args, "x");
+            int y = ToolArgs.requireInt(args, "y");
+            int z = ToolArgs.requireInt(args, "z");
+            int maxLength = ToolArgs.parseBoundedInt(args, "maxLength", DEFAULT_MAX_NBT_LENGTH, 1, MAX_NBT_LENGTH);
+
+            return runner.run(server -> {
+                ServerLevel level = SimulatedPlayerManager.resolveLevel(server, dimension);
+                BlockPos pos = new BlockPos(x, y, z);
+                if (!level.isLoaded(pos)) {
+                    throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Position " + x + " " + y + " " + z + " is not loaded");
+                }
+
+                JsonObject result = new JsonObject();
+                result.addProperty("dimension", level.dimension().location().toString());
+                result.addProperty("x", x);
+                result.addProperty("y", y);
+                result.addProperty("z", z);
+                result.addProperty("block", BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+                BlockEntity blockEntity = level.getBlockEntity(pos);
+                if (blockEntity == null) {
+                    result.add("blockEntity", JsonNull.INSTANCE);
+                    result.add("nbt", JsonNull.INSTANCE);
+                    result.addProperty("truncated", false);
+                    return result;
+                }
+                String snbt = blockEntity.saveWithoutMetadata(level.registryAccess()).toString();
+                boolean truncated = snbt.length() > maxLength;
+                result.addProperty("blockEntity", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString());
+                result.addProperty("nbt", truncated ? snbt.substring(0, maxLength) : snbt);
+                result.addProperty("nbtLength", snbt.length());
+                result.addProperty("truncated", truncated);
                 return result;
             });
         }

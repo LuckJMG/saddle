@@ -141,6 +141,8 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.interact_entity` | Interacts with an entity. |
 | `player.break_block` | Breaks a block at once. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
+| `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
+| `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. |
 | `container.state` | Returns the slots of the open container. |
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |
