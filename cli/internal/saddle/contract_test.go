@@ -426,15 +426,16 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("expected the stone to stay after the cancel, got %v", stone)
 	}
 
-	// Dirt breaks by hand in 15 ticks, and the action ends after the 5-tick destroy delay.
-	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:dirt"}`, mineX, my, mz))
+	// Coarse dirt breaks by hand in 15 ticks, and the action ends after the 5-tick destroy delay.
+	// Grass does not spread onto coarse dirt, so the block cannot change during the mining.
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:coarse_dirt"}`, mineX, my, mz))
 	callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
 	mined := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
-	if mined["status"] != "completed" || mined["minedBlock"] != "minecraft:dirt" || mined["block"] != "minecraft:air" {
+	if mined["status"] != "completed" || mined["minedBlock"] != "minecraft:coarse_dirt" || mined["block"] != "minecraft:air" {
 		t.Fatalf("unexpected player.mine result: %v", mined)
 	}
 	if ticks := int(mined["ticks"].(float64)); ticks < 18 || ticks > 25 {
-		t.Fatalf("expected dirt to take about 20 ticks with the destroy delay, got %d", ticks)
+		t.Fatalf("expected coarse dirt to take about 20 ticks with the destroy delay, got %d", ticks)
 	}
 	far := callOK("player.mine", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mx+20, my, mz))
 	if far["status"] != "running" {
