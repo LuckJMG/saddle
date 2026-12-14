@@ -39,8 +39,3 @@ dependencies {
     implementation(project(":core"))
     include(project(":core"))
 }
-
-tasks.withType<JavaCompile>().configureEach {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-}

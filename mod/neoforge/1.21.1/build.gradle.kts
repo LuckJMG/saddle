@@ -45,7 +45,3 @@ dependencies {
     jarJar(project(":core"))
     add("additionalRuntimeClasspath", project(":core"))
 }
-
-tasks.withType<JavaCompile>().configureEach {
-    options.encoding = "UTF-8"
-}

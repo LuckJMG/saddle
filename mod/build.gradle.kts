@@ -10,6 +10,10 @@ allprojects {
 }
 
 subprojects {
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+    }
+
     tasks.withType<ProcessResources>().configureEach {
         val props = mapOf("version" to project.version.toString())
         inputs.properties(props)
