@@ -4,7 +4,9 @@
 
 When you develop a Minecraft mod or modpack with a coding agent, the agent can edit code and read console output, yet it cannot test how the game behaves during play. With Saddle, a coding agent joins your local Minecraft session as a simulated player, interacts with blocks, items, entities, and containers, inspects warnings and errors from the game, and verifies changes directly.
 
-[Watch the demo video](docs/saddle-demo.mp4). In the video, the Saddle CLI spawns a simulated player in a live NeoForge 1.21.1 session. The player mines an ore and takes items from a chest, and the real Minecraft client shows each action.
+[![Saddle demo: the CLI drives a simulated player in a live Minecraft session](docs/saddle-demo.gif)](docs/saddle-demo.mp4)
+
+In the demo, the Saddle CLI spawns a simulated player in a live NeoForge 1.21.1 session. The player mines an ore and takes items from a chest, and the real Minecraft client shows each action.
 
 ```mermaid
 ---
