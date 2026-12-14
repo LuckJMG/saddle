@@ -1,0 +1,170 @@
+package dev.saddle.fabric;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.saddle.core.MessageBuffer;
+import dev.saddle.core.SaddleTool;
+import dev.saddle.core.StandardTools;
+import dev.saddle.core.ToolArgs;
+import dev.saddle.core.ToolException;
+import dev.saddle.core.ToolRegistry;
+import java.util.Objects;
+
+/**
+ * Registers lifecycle, state, and message inspection tools for simulated players.
+ */
+final class PlayerTools {
+    private PlayerTools() {}
+
+    static void registerAll(ToolRegistry registry, ServerThreadRunner runner, SimulatedPlayerManager manager) {
+        Objects.requireNonNull(registry, "registry");
+        Objects.requireNonNull(runner, "runner");
+        Objects.requireNonNull(manager, "manager");
+
+        registry.register(new SpawnTool(runner, manager));
+        registry.register(new ListTool(runner, manager));
+        registry.register(new StateTool(runner, manager));
+        registry.register(new MessagesTool(runner, manager));
+        registry.register(new DespawnTool(runner, manager));
+    }
+
+    private static final class SpawnTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private SpawnTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_SPAWN;
+        }
+
+        @Override
+        public String description() {
+            return "Spawns a simulated ServerPlayer in PlayerList (args: name, optional dimension, x, y, z, gameMode)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.validatePlayerName(ToolArgs.requireString(args, "name"));
+            String dimension = ToolArgs.optionalString(args, "dimension");
+            Double x = ToolArgs.optionalDouble(args, "x");
+            Double y = ToolArgs.optionalDouble(args, "y");
+            Double z = ToolArgs.optionalDouble(args, "z");
+            String gameMode = ToolArgs.optionalString(args, "gameMode");
+            return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode));
+        }
+    }
+
+    private static final class ListTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private ListTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_LIST;
+        }
+
+        @Override
+        public String description() {
+            return "Lists active simulated players with UUID, dimension, position, and gameMode";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            return runner.run(server -> manager.list());
+        }
+    }
+
+    private static final class StateTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private StateTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_STATE;
+        }
+
+        @Override
+        public String description() {
+            return "Returns position, rotation, health, hunger, gameMode, and inventory of a simulated player (args: name)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            return runner.run(server -> manager.state(name));
+        }
+    }
+
+    private static final class MessagesTool implements SaddleTool {
+        private static final int DEFAULT_LIMIT = 50;
+        private static final int MAX_LIMIT = MessageBuffer.DEFAULT_CAPACITY;
+
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private MessagesTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_MESSAGES;
+        }
+
+        @Override
+        public String description() {
+            return "Returns captured chat and actionbar messages for a simulated player (args: name, optional sinceSeq, limit 1..100, clear)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            int sinceSeq = ToolArgs.parseBoundedInt(args, "sinceSeq", 0, 0, Integer.MAX_VALUE);
+            int limit = ToolArgs.parseBoundedInt(args, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT);
+            boolean clear = ToolArgs.optionalBoolean(args, "clear", false);
+            return runner.run(server -> manager.messages(name, sinceSeq, limit, clear));
+        }
+    }
+
+    private static final class DespawnTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private DespawnTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_DESPAWN;
+        }
+
+        @Override
+        public String description() {
+            return "Disconnects and removes a simulated player from PlayerList (args: name)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            return runner.run(server -> manager.despawn(name));
+        }
+    }
+}

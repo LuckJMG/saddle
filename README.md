@@ -48,8 +48,8 @@ Saddle is intended for Minecraft mod developers and modpack authors who work wit
 Before you use Saddle, make sure that you have these tools installed:
 
 * Go 1.22 or newer to build the Saddle command-line interface (CLI).
-* Java 21 to build and run the NeoForge 1.21.1 mod. If Java 21 is not installed locally, the Gradle wrapper downloads it automatically.
-* A local NeoForge 1.21.1 Minecraft server, and optionally a client, for live testing.
+* Java 21 for the NeoForge 1.21.1 mod or Java 17 for the Fabric 1.20.1 mod. If the matching JDK is not installed locally, the Gradle wrapper downloads it automatically.
+* A local NeoForge 1.21.1 or Fabric 1.20.1 Minecraft server, and optionally a NeoForge 1.21.1 client, for live testing.
 
 ## Instructions for using Saddle
 
@@ -65,13 +65,15 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
     cd cli && go build ./cmd/saddle
     ```
 
-3. Build the NeoForge 1.21.1 mod jar.
+3. Build the mod jar for your loader and Minecraft version.
 
     ```sh
     cd ../mod && ./gradlew :neoforge:1.21.1:build
+    # or for Fabric 1.20.1:
+    cd ../mod && ./gradlew :fabric:1.20.1:build
     ```
 
-4. Copy the built jar from `mod/neoforge/1.21.1/build/libs/` into the `mods/` directory of your test server or client.
+4. Copy the built jar from `mod/<loader>/<version>/build/libs/` into the `mods/` directory of your test server or client.
 
 ### Configure Saddle
 
@@ -124,7 +126,7 @@ Keep changes small, follow Conventional Commits, and run the Go and Gradle test 
 
 ```sh
 cd cli && go test ./...
-cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build
+cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.20.1:build
 ```
 
 ## Additional documentation
