@@ -33,18 +33,17 @@ public final class TickWaiter {
             }
             currentTick++;
             tickNow = currentTick;
-            if (!pending.isEmpty()) {
-                Iterator<PendingWait> it = pending.iterator();
-                while (it.hasNext()) {
-                    PendingWait wait = it.next();
-                    if (tickNow >= wait.targetTick()) {
-                        it.remove();
-                        if (ready == null) {
-                            ready = new ArrayList<>();
-                        }
-                        ready.add(wait);
-                    }
+            Iterator<PendingWait> it = pending.iterator();
+            while (it.hasNext()) {
+                PendingWait wait = it.next();
+                if (tickNow < wait.targetTick()) {
+                    continue;
                 }
+                it.remove();
+                if (ready == null) {
+                    ready = new ArrayList<>();
+                }
+                ready.add(wait);
             }
         }
         if (ready != null) {

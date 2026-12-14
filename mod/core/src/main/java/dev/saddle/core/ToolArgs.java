@@ -39,10 +39,10 @@ public final class ToolArgs {
     }
 
     public static String optionalString(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
+        JsonElement element = getPresentElement(args, key);
+        if (element == null) {
             return null;
         }
-        JsonElement element = args.get(key);
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument '" + key + "' must be a string");
         }
@@ -58,10 +58,10 @@ public final class ToolArgs {
     }
 
     public static Double optionalDouble(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
+        JsonElement element = getPresentElement(args, key);
+        if (element == null) {
             return null;
         }
-        JsonElement element = args.get(key);
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument '" + key + "' must be a number");
         }
@@ -81,10 +81,10 @@ public final class ToolArgs {
     }
 
     public static Integer optionalInt(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
+        JsonElement element = getPresentElement(args, key);
+        if (element == null) {
             return null;
         }
-        JsonElement element = args.get(key);
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument '" + key + "' must be an integer");
         }
@@ -124,10 +124,10 @@ public final class ToolArgs {
     }
 
     public static Boolean optionalNullableBoolean(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
+        JsonElement element = getPresentElement(args, key);
+        if (element == null) {
             return null;
         }
-        JsonElement element = args.get(key);
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument '" + key + "' must be a boolean");
         }
@@ -140,14 +140,22 @@ public final class ToolArgs {
     }
 
     public static JsonObject optionalObject(JsonObject args, String key) throws ToolException {
-        if (args == null || !args.has(key) || args.get(key).isJsonNull()) {
+        JsonElement element = getPresentElement(args, key);
+        if (element == null) {
             return null;
         }
-        JsonElement element = args.get(key);
         if (!element.isJsonObject()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument '" + key + "' must be a JSON object");
         }
         return element.getAsJsonObject();
+    }
+
+    private static JsonElement getPresentElement(JsonObject args, String key) {
+        if (args == null || !args.has(key)) {
+            return null;
+        }
+        JsonElement element = args.get(key);
+        return element == null || element.isJsonNull() ? null : element;
     }
 
     public static int requireHotbarSlot(JsonObject args, String key) throws ToolException {
