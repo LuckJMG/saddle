@@ -170,12 +170,15 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         return result;
     }
 
-    JsonArray list() {
+    JsonObject list() {
         pruneDisconnected();
-        JsonArray result = new JsonArray();
+        JsonArray playersArray = new JsonArray();
         for (Entry entry : players.values()) {
-            result.add(toSummaryJson(entry.player()));
+            playersArray.add(toSummaryJson(entry.player()));
         }
+        JsonObject result = new JsonObject();
+        result.addProperty("count", playersArray.size());
+        result.add("players", playersArray);
         return result;
     }
 
@@ -218,17 +221,20 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
 
         result.add("effects", effectsJson(player));
 
+        JsonObject lookingAt = new JsonObject();
         HitResult hit = player.pick(player.blockInteractionRange(), 1.0F, false);
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = blockHit.getBlockPos();
-            JsonObject lookingAt = new JsonObject();
+            lookingAt.addProperty("type", "block");
             lookingAt.addProperty("x", pos.getX());
             lookingAt.addProperty("y", pos.getY());
             lookingAt.addProperty("z", pos.getZ());
             lookingAt.addProperty("face", blockHit.getDirection().getName());
             lookingAt.addProperty("block", BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(pos).getBlock()).toString());
-            result.add("lookingAt", lookingAt);
+        } else {
+            lookingAt.addProperty("type", "miss");
         }
+        result.add("lookingAt", lookingAt);
         return result;
     }
 

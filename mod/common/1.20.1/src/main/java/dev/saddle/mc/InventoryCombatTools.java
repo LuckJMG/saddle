@@ -111,7 +111,7 @@ final class InventoryCombatTools {
                 JsonObject result = new JsonObject();
                 result.addProperty("name", player.getGameProfile().getName());
                 result.addProperty("targetUuid", target.getUUID().toString());
-                result.addProperty("targetType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
+                result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
                 result.addProperty("targetAlive", target.isAlive());
                 if (target instanceof LivingEntity living) {
                     result.addProperty("targetHealth", living.getHealth());
@@ -164,7 +164,7 @@ final class InventoryCombatTools {
                 JsonObject result = new JsonObject();
                 result.addProperty("name", player.getGameProfile().getName());
                 result.addProperty("targetUuid", target.getUUID().toString());
-                result.addProperty("targetType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
+                result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
                 result.addProperty("hand", handName);
                 result.addProperty("interactionResult", interaction.name());
                 return result;

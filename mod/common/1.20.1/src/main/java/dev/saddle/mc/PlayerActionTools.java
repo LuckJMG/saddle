@@ -94,7 +94,7 @@ final class PlayerActionTools {
 
         @Override
         public String description() {
-            return "Breaks one block; the default mode starts to mine it with the held item at the real destroy speed and ends with player.wait_action, and instant true breaks it at once; a block out of vanilla reach fails with invalid_args unless ignoreReach is true (args: name, x, y, z, optional face, maxTicks 1..6000, instant, ignoreReach)";
+            return "Breaks one block; the default mode starts to mine it with the held item at the real destroy speed, returns status running, and ends via player.wait_action, while instant true breaks it at once; final fields: name, action, status, optional reason, ticks, x, y, z, previousBlock, block; fails with invalid_args if out of vanilla reach unless ignoreReach is true (args: name, x, y, z, optional face, maxTicks 1..6000, instant, ignoreReach)";
         }
 
         @Override
@@ -129,18 +129,23 @@ final class PlayerActionTools {
             BlockState beforeState = player.serverLevel().getBlockState(pos);
             String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
 
-            boolean destroyed = player.gameMode.destroyBlock(pos);
+            boolean destroyed = !beforeState.isAir() && player.gameMode.destroyBlock(pos);
             if (destroyed) {
                 player.swing(InteractionHand.MAIN_HAND, true);
             }
 
             BlockState afterState = player.serverLevel().getBlockState(pos);
-            JsonObject result = new JsonObject();
+            String status = destroyed ? "completed" : "failed";
+            String reason = destroyed
+                ? null
+                : (beforeState.isAir() ? "Block is air" : "Server refused to break the block");
+            JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
             result.addProperty("name", player.getGameProfile().getName());
+            result.addProperty("action", "break_block");
+            result.addProperty("ticks", 0);
             result.addProperty("x", pos.getX());
             result.addProperty("y", pos.getY());
             result.addProperty("z", pos.getZ());
-            result.addProperty("destroyed", destroyed);
             result.addProperty("previousBlock", previousBlock);
             result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
             return result;
@@ -374,6 +379,7 @@ final class PlayerActionTools {
         }
 
         private JsonObject start(ServerPlayer player, ServerLevel level, BlockState state) {
+            target = state;
             if (state.isAir()) {
                 return result("failed", "Block is air", state);
             }
@@ -390,7 +396,6 @@ final class PlayerActionTools {
             player.setXRot(look.pitch());
             player.setYHeadRot(look.yaw());
 
-            target = state;
             miningTicks = 0;
             player.swing(InteractionHand.MAIN_HAND);
             player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face, level.getMaxBuildHeight(), 0);
@@ -412,9 +417,7 @@ final class PlayerActionTools {
             result.addProperty("x", pos.getX());
             result.addProperty("y", pos.getY());
             result.addProperty("z", pos.getZ());
-            if (target != null) {
-                result.addProperty("minedBlock", BuiltInRegistries.BLOCK.getKey(target.getBlock()).toString());
-            }
+            result.addProperty("previousBlock", BuiltInRegistries.BLOCK.getKey(target.getBlock()).toString());
             result.addProperty("block", BuiltInRegistries.BLOCK.getKey(after.getBlock()).toString());
             return result;
         }

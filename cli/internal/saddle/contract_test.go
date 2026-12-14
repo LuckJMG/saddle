@@ -226,12 +226,10 @@ func TestAdapterContract(t *testing.T) {
 	}
 
 	// 4. player.list and player.state.
-	code, listPayload := runCLI("call", "player.list")
-	if code != ExitOK || listPayload["ok"] != true {
-		t.Fatalf("player.list failed: exit=%d payload=%v", code, listPayload)
-	}
-	if listSlice, ok := listPayload["result"].([]any); !ok || len(listSlice) < 2 {
-		t.Fatalf("player.list expected >= 2 players, got %v", listPayload["result"])
+	listRes := callOK("player.list", "")
+	listPlayers, ok := listRes["players"].([]any)
+	if !ok || len(listPlayers) < 2 || int(listRes["count"].(float64)) != len(listPlayers) {
+		t.Fatalf("player.list expected count and >= 2 players, got %v", listRes)
 	}
 
 	stateA := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
@@ -337,8 +335,16 @@ func TestAdapterContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected player.state lookingAt for %s, got %v", botA, stateAfterOverride)
 	}
-	if lookingAt["block"] != "minecraft:stone" || int(lookingAt["y"].(float64)) != groundY || lookingAt["face"] != "up" {
+	if lookingAt["type"] != "block" || lookingAt["block"] != "minecraft:stone" || int(lookingAt["y"].(float64)) != groundY || lookingAt["face"] != "up" {
 		t.Fatalf("expected player.state lookingAt to report the stone below %s at y %d, got %v", botA, groundY, stateAfterOverride["lookingAt"])
+	}
+	// Clear overhead blocks and look straight up so lookingAt reports a miss regardless of terrain.
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:air"}`, feetX, feetY+1, feetZ, feetX, feetY+7, feetZ))
+	callOK("server.command", fmt.Sprintf(`{"command":"tp %s %f %f %f 0 -90"}`, botA, bx, by, bz))
+	stateSky := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
+	skyLook, ok := stateSky["lookingAt"].(map[string]any)
+	if !ok || skyLook["type"] != "miss" {
+		t.Fatalf("expected player.state lookingAt type miss when looking into the sky, got %v", stateSky["lookingAt"])
 	}
 	callOK("server.command", fmt.Sprintf(`{"command":"effect give %s minecraft:speed 30 1"}`, botA))
 	callOK("server.command", fmt.Sprintf(`{"command":"experience add %s 3 levels"}`, botA))
@@ -359,17 +365,35 @@ func TestAdapterContract(t *testing.T) {
 
 	// 8. world.nearby + player.break_block.
 	nearby := callOK("world.nearby", fmt.Sprintf(`{"player":"%s","radius":3,"maxBlocks":5}`, botA))
+	nearbyEntities, _ := nearby["entities"].([]any)
+	if len(nearbyEntities) == 0 {
+		t.Fatalf("expected non-empty nearby entities around %s, got %v", botA, nearby)
+	}
+	for _, raw := range nearbyEntities {
+		ent := raw.(map[string]any)
+		if entType, _ := ent["entityType"].(string); entType == "" {
+			t.Fatalf("expected world.nearby entity to include entityType, got %v", ent)
+		}
+	}
 	blocks, _ := nearby["blocks"].([]any)
 	if len(blocks) == 0 {
 		t.Fatalf("expected non-empty nearby blocks around %s, got %v", botA, nearby)
 	}
 	firstBlock := blocks[0].(map[string]any)
+	firstX, firstY, firstZ := int(firstBlock["x"].(float64)), int(firstBlock["y"].(float64)), int(firstBlock["z"].(float64))
 	broken := callOK("player.break_block", fmt.Sprintf(
 		`{"name":"%s","x":%d,"y":%d,"z":%d,"instant":true}`,
-		botA, int(firstBlock["x"].(float64)), int(firstBlock["y"].(float64)), int(firstBlock["z"].(float64)),
+		botA, firstX, firstY, firstZ,
 	))
-	if broken["destroyed"] != true || broken["block"] != "minecraft:air" {
-		t.Fatalf("unexpected player.break_block result: %v", broken)
+	if broken["name"] != botA || broken["action"] != "break_block" || broken["status"] != "completed" || int(broken["ticks"].(float64)) != 0 || broken["previousBlock"] != firstBlock["block"] || broken["block"] != "minecraft:air" {
+		t.Fatalf("unexpected player.break_block instant result: %v", broken)
+	}
+	airBreak := callOK("player.break_block", fmt.Sprintf(
+		`{"name":"%s","x":%d,"y":%d,"z":%d,"instant":true}`,
+		botA, firstX, firstY, firstZ,
+	))
+	if airBreak["name"] != botA || airBreak["action"] != "break_block" || airBreak["status"] != "failed" || int(airBreak["ticks"].(float64)) != 0 || airBreak["previousBlock"] != "minecraft:air" || airBreak["block"] != "minecraft:air" {
+		t.Fatalf("expected player.break_block instant on air to fail with previousBlock minecraft:air, got %v", airBreak)
 	}
 	// The block tools reject a block 20 blocks away, unless ignoreReach is true.
 	farX, farY, farZ := int(bx)+20, int(by), int(bz)
@@ -381,7 +405,7 @@ func TestAdapterContract(t *testing.T) {
 	callExpectErr("player.interact_block", "{"+farBlock+"}", "invalid_args")
 	callOK("player.interact_block", "{"+farBlock+`,"ignoreReach":true}`)
 	callExpectErr("player.break_block", "{"+farBlock+"}", "invalid_args")
-	if farBroken := callOK("player.break_block", "{"+farBlock+`,"instant":true,"ignoreReach":true}`); farBroken["destroyed"] != true {
+	if farBroken := callOK("player.break_block", "{"+farBlock+`,"instant":true,"ignoreReach":true}`); farBroken["status"] != "completed" {
 		t.Fatalf("expected player.break_block with ignoreReach to break the far block, got %v", farBroken)
 	}
 	callExpectErr("player.break_block", "{"+farBlock+`,"instant":true,"face":"up"}`, "invalid_args")
@@ -431,7 +455,7 @@ func TestAdapterContract(t *testing.T) {
 	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:coarse_dirt"}`, mineX, my, mz))
 	callOK("player.break_block", fmt.Sprintf(`{"name":"%s","x":%d,"y":%d,"z":%d}`, botB, mineX, my, mz))
 	mined := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
-	if mined["status"] != "completed" || mined["minedBlock"] != "minecraft:coarse_dirt" || mined["block"] != "minecraft:air" {
+	if mined["name"] != botB || mined["action"] != "break_block" || mined["status"] != "completed" || mined["previousBlock"] != "minecraft:coarse_dirt" || mined["block"] != "minecraft:air" {
 		t.Fatalf("unexpected player.break_block result: %v", mined)
 	}
 	if ticks := int(mined["ticks"].(float64)); ticks < 18 || ticks > 25 {
@@ -507,8 +531,14 @@ func TestAdapterContract(t *testing.T) {
 	}
 	// The walk course leaves botB far away, so bring it next to botA for the near-range checks.
 	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run tp %s ~1 ~ ~"}`, botA, botB))
-	callOK("player.interact_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
-	callOK("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
+	interactEnt := callOK("player.interact_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
+	if interactEnt["entityType"] != "minecraft:player" {
+		t.Fatalf("expected player.interact_entity to include entityType, got %v", interactEnt)
+	}
+	attackEnt := callOK("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
+	if attackEnt["entityType"] != "minecraft:player" {
+		t.Fatalf("expected player.attack_entity to include entityType, got %v", attackEnt)
+	}
 	callExpectErr("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidA), "invalid_args")
 	// The entity tools reject an entity 20 blocks away, unless ignoreReach is true.
 	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run tp %s ~20 ~ ~"}`, botA, botB))
@@ -522,6 +552,19 @@ func TestAdapterContract(t *testing.T) {
 	cState := callOK("container.state", fmt.Sprintf(`{"name":"%s"}`, botA))
 	if cState["menuType"] != "minecraft:inventory" || int(cState["slotCount"].(float64)) != 46 {
 		t.Fatalf("unexpected container.state result: %v", cState)
+	}
+	cSlots, _ := cState["slots"].([]any)
+	if len(cSlots) == 0 {
+		t.Fatalf("expected non-empty container.state slots for %s, got %v", botA, cState)
+	}
+	for _, raw := range cSlots {
+		slotObj := raw.(map[string]any)
+		if _, hasSlot := slotObj["slot"]; !hasSlot {
+			t.Fatalf("expected container.state slot entry to include slot, got %v", slotObj)
+		}
+		if _, hasIndex := slotObj["index"]; hasIndex {
+			t.Fatalf("expected container.state slot entry not to include index, got %v", slotObj)
+		}
 	}
 	callOK("container.click", fmt.Sprintf(`{"name":"%s","slot":36,"button":0,"clickType":"pickup"}`, botA))
 	callExpectErr("container.click", fmt.Sprintf(`{"name":"%s","slot":99}`, botA), "invalid_args")

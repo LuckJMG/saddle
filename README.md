@@ -128,7 +128,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `server.wait_ticks` | Waits for a number of server ticks. |
 | `player.spawn` | Spawns a simulated player. On Minecraft 1.21.1, the optional `viewDistance` (2 to 32 chunks, default: the server view distance) sets the entity tracking range. |
 | `player.list` | Lists the simulated players. |
-| `player.state` | Returns the position, health, food, inventory, held items, experience, effects, and the block in view of a simulated player. The `lookingAt` field is absent if no block is within reach. |
+| `player.state` | Returns the position, health, food, inventory, held items, experience, effects, and the block in view of a simulated player. The `lookingAt` field has `type: "miss"` when no block is within reach. |
 | `player.chat` | Sends a chat message as a simulated player through the vanilla chat handler, so the chat events of the loader fire. The server must not enforce secure chat profiles. |
 | `player.messages` | Returns the chat and action bar messages that a simulated player received. |
 | `player.despawn` | Disconnects a simulated player. |

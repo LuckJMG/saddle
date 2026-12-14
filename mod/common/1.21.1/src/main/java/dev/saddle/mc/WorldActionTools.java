@@ -309,7 +309,7 @@ final class WorldActionTools {
                         JsonObject entityJson = new JsonObject();
                         entityJson.addProperty("id", entity.getId());
                         entityJson.addProperty("uuid", entity.getUUID().toString());
-                        entityJson.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+                        entityJson.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
                         entityJson.addProperty("name", entity.getName().getString());
                         entityJson.addProperty("x", entity.getX());
                         entityJson.addProperty("y", entity.getY());

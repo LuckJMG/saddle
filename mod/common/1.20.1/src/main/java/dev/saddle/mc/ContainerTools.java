@@ -79,7 +79,7 @@ final class ContainerTools {
                         continue;
                     }
                     JsonObject slotJson = stackToJson(stack);
-                    slotJson.addProperty("index", i);
+                    slotJson.addProperty("slot", i);
                     slotsJson.add(slotJson);
                 }
                 result.add("slots", slotsJson);

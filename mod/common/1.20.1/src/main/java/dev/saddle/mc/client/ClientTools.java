@@ -623,7 +623,7 @@ final class ClientTools {
 
         @Override
         public String description() {
-            return "Rotates the real client camera via lookAt, absolute yaw/pitch, or relative deltaYaw/deltaPitch and returns crosshair hitResult";
+            return "Rotates the real client camera via lookAt, absolute yaw/pitch, or relative deltaYaw/deltaPitch and returns lookingAt crosshair hitResult";
         }
 
         @Override
@@ -694,7 +694,7 @@ final class ClientTools {
                 JsonObject result = new JsonObject();
                 result.addProperty("yaw", player.getYRot());
                 result.addProperty("pitch", player.getXRot());
-                result.add("target", hitResultToJson(client));
+                result.add("lookingAt", hitResultToJson(client));
                 return result;
             });
         }
