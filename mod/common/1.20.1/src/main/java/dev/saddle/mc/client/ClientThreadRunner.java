@@ -1,12 +1,9 @@
 package dev.saddle.mc.client;
 
+import dev.saddle.core.MainThreadRunner;
 import dev.saddle.core.ToolException;
 import java.time.Duration;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -36,36 +33,6 @@ public final class ClientThreadRunner {
         if (client.isSameThread()) {
             return task.run(client);
         }
-
-        CompletableFuture<T> future = new CompletableFuture<>();
-        client.execute(() -> {
-            try {
-                future.complete(task.run(client));
-            } catch (Throwable t) {
-                future.completeExceptionally(t);
-            }
-        });
-
-        try {
-            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(false);
-            throw new ToolException(
-                "client_timeout",
-                "Minecraft client thread did not respond within " + timeout.toSeconds() + "s"
-            );
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ToolException("interrupted", "Request interrupted while waiting for client thread");
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof ToolException toolException) {
-                throw toolException;
-            }
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            throw new RuntimeException("Client task failed", cause);
-        }
+        return MainThreadRunner.run(client::execute, timeout, "client_timeout", "client", () -> task.run(client));
     }
 }
