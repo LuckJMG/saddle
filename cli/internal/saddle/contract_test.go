@@ -317,7 +317,11 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("expected persistent sneaking=true to be restored after temporary override, got %v", stateAfterOverride)
 	}
 	lookingAt, ok := stateAfterOverride["lookingAt"].(map[string]any)
-	if !ok || int(lookingAt["y"].(float64)) != int(by)-1 || lookingAt["face"] != "up" {
+	if !ok {
+		t.Fatalf("expected player.state lookingAt for %s, got %v", botA, stateAfterOverride)
+	}
+	// A partial block such as a snow layer holds the feet, so the block in view is at the feet or below them.
+	if lookY := int(lookingAt["y"].(float64)); lookY < int(math.Floor(by))-1 || lookY > int(math.Floor(by)) || lookingAt["face"] != "up" {
 		t.Fatalf("expected player.state lookingAt to report the block below %s, got %v", botA, stateAfterOverride["lookingAt"])
 	}
 	callOK("server.command", fmt.Sprintf(`{"command":"effect give %s minecraft:speed 30 1"}`, botA))
