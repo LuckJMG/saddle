@@ -1,4 +1,10 @@
-# Saddle
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/saddle-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo/saddle-wordmark-light.svg">
+    <img alt="Saddle" src="docs/logo/saddle-wordmark-dark.svg" width="420">
+  </picture>
+</h1>
 
 ## Project description
 
