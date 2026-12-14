@@ -212,6 +212,7 @@ final class ClientTools {
 
             return runner.run(client -> {
                 if (client.level != null) {
+                    client.level.disconnect();
                     client.clearLevel(new TitleScreen());
                 }
                 String addressString = host + ":" + port;
@@ -251,6 +252,9 @@ final class ClientTools {
             return runner.run(client -> {
                 boolean wasConnected = client.level != null || client.getConnection() != null;
                 if (wasConnected) {
+                    if (client.level != null) {
+                        client.level.disconnect();
+                    }
                     client.clearLevel(new TitleScreen());
                 }
                 JsonObject result = new JsonObject();
