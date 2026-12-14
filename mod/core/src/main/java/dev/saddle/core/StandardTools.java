@@ -32,6 +32,7 @@ public final class StandardTools {
     public static final String PLAYER_ATTACK_ENTITY = "player.attack_entity";
     public static final String PLAYER_INTERACT_ENTITY = "player.interact_entity";
     public static final String PLAYER_BREAK_BLOCK = "player.break_block";
+    public static final String PLAYER_WALK = "player.walk";
     public static final String PLAYER_MINE = "player.mine";
     public static final String PLAYER_WAIT_ACTION = "player.wait_action";
     public static final String PLAYER_CANCEL_ACTION = "player.cancel_action";

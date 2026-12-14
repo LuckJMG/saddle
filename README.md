@@ -135,6 +135,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.respawn` | Respawns a dead simulated player at its spawn point. |
 | `player.command` | Runs a command with a simulated player as the source and the permission level of that player. Use `server.command` with `op` to change the level. |
 | `player.move` | Teleports, rotates, and sets the sneak state of a simulated player. |
+| `player.walk` | Starts to walk a simulated player in a straight line to a target with vanilla gravity, collision, fall damage, and 1-block jumps. The action fails if the player rides an entity, gets stuck, or does not arrive within `maxTicks`. |
 | `player.interact_block` | Uses the held item on a block face. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |
 | `player.select_slot` | Selects a hotbar slot. |
@@ -143,7 +144,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.interact_entity` | Interacts with an entity. |
 | `player.break_block` | Breaks a block at once. |
 | `player.mine` | Starts to mine a block with the held item at the real destroy speed, through the vanilla destroy actions. The action ends when the block breaks, plus the 5-tick destroy delay of the client. |
-| `player.wait_action` | Waits until the current or last action (such as `player.mine`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
+| `player.wait_action` | Waits until the current or last action (`player.walk` or `player.mine`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
 | `player.cancel_action` | Cancels the running action of a simulated player. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |

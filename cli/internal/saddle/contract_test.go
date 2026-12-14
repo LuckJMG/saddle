@@ -24,6 +24,7 @@ var expectedStandardTools = []string{
 	"player.command",
 	"player.chat",
 	"player.move",
+	"player.walk",
 	"player.interact_block",
 	"player.use_item",
 	"world.nearby",
@@ -424,6 +425,36 @@ func TestAdapterContract(t *testing.T) {
 	}
 	if farRes := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); farRes["status"] != "failed" {
 		t.Fatalf("expected a failed mine action out of reach, got %v", farRes)
+	}
+
+	// player.walk: a course high above botB with a 1-block step and a 4-block drop onto a lower floor.
+	floorY := my + 30
+	x0, z0 := mx, mz
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:air"}`, x0-1, floorY-4, z0-1, x0+11, floorY+4, z0+1))
+	})
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:air"}`, x0-1, floorY-4, z0-1, x0+11, floorY+4, z0+1))
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0, floorY, z0, x0+6, floorY, z0))
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, x0+3, floorY+1, z0))
+	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+7, floorY-4, z0, x0+10, floorY-4, z0))
+	callOK("player.move", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
+	walkStart := callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+9.5, floorY-3, float64(z0)+0.5))
+	if walkStart["status"] != "running" || walkStart["action"] != "walk" {
+		t.Fatalf("unexpected player.walk start result: %v", walkStart)
+	}
+	walked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if walked["status"] != "completed" || walked["distance"].(float64) > 1.0 || int(math.Floor(walked["y"].(float64))) != floorY-3 {
+		t.Fatalf("expected player.walk to reach the lower floor, got %v", walked)
+	}
+	if ticks := int(walked["ticks"].(float64)); ticks < 20 {
+		t.Fatalf("expected a walk of 9 blocks to take at least 20 ticks, got %d", ticks)
+	}
+	if landed := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB)); landed["health"].(float64) >= landed["maxHealth"].(float64) {
+		t.Fatalf("expected fall damage after the 4-block drop, got health %v", landed["health"])
+	}
+	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
+	if blocked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); blocked["status"] != "failed" {
+		t.Fatalf("expected player.walk to fail against the 4-block wall, got %v", blocked)
 	}
 
 	// 9. Inventory and entity tools (use server.command /give to test real item drop).

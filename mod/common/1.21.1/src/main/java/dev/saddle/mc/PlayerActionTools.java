@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Registers tick-driven simulated-player actions (mining) and the tools that wait for or cancel them.
+ * Registers tick-driven simulated-player actions (walking and mining) and the tools that wait for or cancel them.
  * Each player runs at most one action, and a new action cancels the current one.
  */
 final class PlayerActionTools {
@@ -42,9 +42,39 @@ final class PlayerActionTools {
         Objects.requireNonNull(runner, "runner");
         Objects.requireNonNull(manager, "manager");
 
+        registry.register(new WalkTool(runner, manager));
         registry.register(new MineTool(runner, manager));
         registry.register(new WaitActionTool(runner, manager));
         registry.register(new CancelActionTool(runner, manager));
+    }
+
+    private static final class WalkTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private WalkTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_WALK;
+        }
+
+        @Override
+        public String description() {
+            return "Starts to walk a simulated player in a straight line to a target with gravity, collision, and 1-block jumps; wait with player.wait_action (args: name, x, y, z, optional sprint, maxTicks 1..6000)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            Vec3 target = new Vec3(ToolArgs.requireDouble(args, "x"), ToolArgs.requireDouble(args, "y"), ToolArgs.requireDouble(args, "z"));
+            boolean sprint = ToolArgs.optionalBoolean(args, "sprint", false);
+            int maxTicks = ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
+            return runner.run(server -> manager.startAction(name, new WalkAction(target, sprint, maxTicks)));
+        }
     }
 
     private static final class MineTool implements SaddleTool {
@@ -137,6 +167,98 @@ final class PlayerActionTools {
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = ToolArgs.requireString(args, "name");
             return runner.run(server -> manager.cancelAction(name));
+        }
+    }
+
+    /**
+     * Walks toward a target with vanilla LivingEntity.travel physics, as a client does for its own player.
+     * The packet listener tick reverts the position that doTick computes, so this action keeps its own motion.
+     */
+    private static final class WalkAction implements SimulatedPlayerManager.PlayerAction {
+        private static final double ARRIVAL_DISTANCE = 0.5;
+        private static final double ARRIVAL_HEIGHT = 1.0;
+        private static final int STUCK_TICKS = 40;
+        private static final double STUCK_DISTANCE_SQR = 0.05 * 0.05;
+
+        private final Vec3 target;
+        private final boolean sprint;
+        private final int maxTicks;
+        private int ticks;
+        private Vec3 motion;
+        private Vec3 progressPos;
+        private int ticksWithoutProgress;
+
+        private WalkAction(Vec3 target, boolean sprint, int maxTicks) {
+            this.target = target;
+            this.sprint = sprint;
+            this.maxTicks = maxTicks;
+        }
+
+        @Override
+        public String kind() {
+            return "walk";
+        }
+
+        @Override
+        public JsonObject tick(ServerPlayer player) {
+            if (player.isPassenger()) {
+                return result("failed", "Player rides an entity", player);
+            }
+            if (motion != null) {
+                player.setDeltaMovement(motion);
+            }
+            ticks++;
+            double dx = target.x - player.getX();
+            double dz = target.z - player.getZ();
+            boolean arrived = dx * dx + dz * dz <= ARRIVAL_DISTANCE * ARRIVAL_DISTANCE;
+            if (arrived && player.onGround() && Math.abs(target.y - player.getY()) <= ARRIVAL_HEIGHT) {
+                return result("completed", null, player);
+            }
+            if (ticks > maxTicks) {
+                return result("failed", "Target not reached within maxTicks", player);
+            }
+
+            float forward = 0.0F;
+            if (!arrived) {
+                float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
+                player.setYRot(yaw);
+                player.setYHeadRot(yaw);
+                forward = 1.0F;
+                if (player.horizontalCollision && player.onGround()) {
+                    player.jumpFromGround();
+                }
+            }
+            player.setSprinting(sprint && !arrived);
+            Vec3 start = player.position();
+            player.travel(new Vec3(0.0, 0.0, forward));
+            motion = player.getDeltaMovement();
+            // ServerPlayer applies fall damage only from client movement packets, through doCheckFallDamage.
+            Vec3 moved = player.position().subtract(start);
+            player.doCheckFallDamage(moved.x, moved.y, moved.z, player.onGround());
+            player.serverLevel().getChunkSource().move(player);
+
+            if (progressPos == null || player.position().distanceToSqr(progressPos) > STUCK_DISTANCE_SQR) {
+                progressPos = player.position();
+                ticksWithoutProgress = 0;
+            } else if (++ticksWithoutProgress >= STUCK_TICKS) {
+                return result("failed", "Player is stuck", player);
+            }
+            return null;
+        }
+
+        private JsonObject result(String status, String reason, ServerPlayer player) {
+            player.setSprinting(false);
+            JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
+            result.addProperty("x", player.getX());
+            result.addProperty("y", player.getY());
+            result.addProperty("z", player.getZ());
+            result.addProperty("distance", player.position().distanceTo(target));
+            return result;
+        }
+
+        @Override
+        public void cancel(ServerPlayer player) {
+            player.setSprinting(false);
         }
     }
 
