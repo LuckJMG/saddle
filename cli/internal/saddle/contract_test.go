@@ -21,6 +21,7 @@ var expectedStandardTools = []string{
 	"player.despawn",
 	"player.respawn",
 	"player.command",
+	"player.chat",
 	"player.move",
 	"player.interact_block",
 	"player.use_item",
@@ -268,6 +269,24 @@ func TestAdapterContract(t *testing.T) {
 		t.Fatalf("expected 0 messages after sinceSeq=%d, got %v", lastSeq, incMsgs)
 	}
 	callOK("player.messages", fmt.Sprintf(`{"name":"%s","clear":true}`, botA))
+
+	// player.chat: the message goes through the vanilla chat handler and reaches the other players.
+	chatSeq := int(callOK("player.messages", fmt.Sprintf(`{"name":"%s"}`, botB))["lastSeq"].(float64))
+	callOK("player.chat", fmt.Sprintf(`{"name":"%s","message":"hello from contract"}`, botA))
+	callOK("server.wait_ticks", `{"ticks":2}`)
+	chatMsgs := callOK("player.messages", fmt.Sprintf(`{"name":"%s","sinceSeq":%d}`, botB, chatSeq))
+	foundChat := false
+	for _, raw := range chatMsgs["messages"].([]any) {
+		m := raw.(map[string]any)
+		if m["kind"] == "player_chat" && strings.Contains(m["text"].(string), "hello from contract") {
+			foundChat = true
+		}
+	}
+	if !foundChat {
+		t.Fatalf("expected %s to receive the chat message of %s, got %v", botB, botA, chatMsgs)
+	}
+	callExpectErr("player.chat", fmt.Sprintf(`{"name":"%s","message":"/time query daytime"}`, botA), "invalid_args")
+	callExpectErr("player.chat", fmt.Sprintf(`{"name":"%s","message":"bad\u0007char"}`, botA), "invalid_args")
 
 	// 6. player.move (with lookAt and persistent sneaking) + temporary sneak override in interact_block.
 	bx, _ := spawnA["x"].(float64)

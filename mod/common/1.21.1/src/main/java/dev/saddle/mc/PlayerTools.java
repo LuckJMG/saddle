@@ -8,7 +8,12 @@ import dev.saddle.core.StandardTools;
 import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
 import dev.saddle.core.ToolRegistry;
+import java.time.Instant;
+import java.util.BitSet;
 import java.util.Objects;
+import net.minecraft.util.StringUtil;
+import net.minecraft.network.chat.LastSeenMessages;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -29,6 +34,7 @@ final class PlayerTools {
         registry.register(new DespawnTool(runner, manager));
         registry.register(new RespawnTool(runner, manager));
         registry.register(new CommandTool(runner, manager));
+        registry.register(new ChatTool(runner, manager));
     }
 
     private static final class SpawnTool implements SaddleTool {
@@ -229,6 +235,64 @@ final class PlayerTools {
                 JsonObject result = ServerCommandTool.runCommand(server, player.createCommandSourceStack(), rawCommand);
                 result.addProperty("name", player.getGameProfile().getName());
                 result.addProperty("permissionLevel", server.getProfilePermissions(player.getGameProfile()));
+                return result;
+            });
+        }
+    }
+
+    private static final class ChatTool implements SaddleTool {
+        private static final int MAX_MESSAGE_LENGTH = 256;
+
+        private final ServerThreadRunner runner;
+        private final SimulatedPlayerManager manager;
+
+        private ChatTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
+            this.runner = runner;
+            this.manager = manager;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.PLAYER_CHAT;
+        }
+
+        @Override
+        public String description() {
+            return "Sends an unsigned chat message as a simulated player through the vanilla chat packet handler, so chat events fire (args: name, message)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            String name = ToolArgs.requireString(args, "name");
+            String message = ToolArgs.requireString(args, "message");
+            if (message.isBlank() || message.length() > MAX_MESSAGE_LENGTH) {
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument 'message' must have 1 to " + MAX_MESSAGE_LENGTH + " characters");
+            }
+            if (message.startsWith("/")) {
+                throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Use player.command to run a command");
+            }
+            // The vanilla handler disconnects the player on an illegal character, so reject it first.
+            for (int i = 0; i < message.length(); i++) {
+                if (!StringUtil.isAllowedChatCharacter(message.charAt(i))) {
+                    throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Argument 'message' contains a character that chat does not allow");
+                }
+            }
+
+            return runner.run(server -> {
+                ServerPlayer player = manager.requirePlayer(name);
+                if (server.enforceSecureProfile()) {
+                    throw new ToolException(
+                        StandardTools.ERR_INVALID_ARGS,
+                        "The server enforces secure chat profiles, and a simulated player cannot sign chat (set enforce-secure-profile=false or online-mode=false)"
+                    );
+                }
+                player.connection.handleChat(
+                    new ServerboundChatPacket(message, Instant.now(), 0L, null, new LastSeenMessages.Update(0, new BitSet()))
+                );
+                JsonObject result = new JsonObject();
+                result.addProperty("name", player.getGameProfile().getName());
+                result.addProperty("message", message);
+                result.addProperty("sent", true);
                 return result;
             });
         }
