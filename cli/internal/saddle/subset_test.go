@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -120,6 +121,59 @@ func TestCLISubsetRejectsSameDirAndUnknownMod(t *testing.T) {
 	code = Run([]string{"subset", "--from", srcDir, "--to", t.TempDir(), "--include", "does_not_exist"}, &out, noEnv, cwd)
 	if code != ExitToolError || !bytes.Contains(out.Bytes(), []byte(`"mod_not_found"`)) {
 		t.Fatalf("expected ExitToolError (mod_not_found), got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestSubsetRejectsOversizedMetadataEntries(t *testing.T) {
+	dir := t.TempDir()
+	oversizedToml := "[[mods]]\nmodId = \"big\"\n# " + strings.Repeat("a", maxMetadataBytes)
+	tomlJar := filepath.Join(dir, "big-toml.jar")
+	writeTestJar(t, tomlJar, "META-INF/neoforge.mods.toml", oversizedToml)
+
+	zr, err := zip.OpenReader(tomlJar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = parseModsToml(zr.File[0])
+	zr.Close()
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected byte limit error for oversized mods.toml, got %v", err)
+	}
+
+	oversizedJSON := `{"id":"big","desc":"` + strings.Repeat("a", maxMetadataBytes) + `"}`
+	jsonJar := filepath.Join(dir, "big-json.jar")
+	writeTestJar(t, jsonJar, "fabric.mod.json", oversizedJSON)
+
+	zr, err = zip.OpenReader(jsonJar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = parseFabricModJSON(zr.File[0])
+	zr.Close()
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected byte limit error for oversized fabric.mod.json, got %v", err)
+	}
+}
+
+func TestStripTomlComment(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "plain comment", in: `modId = "foo" # trailing`, want: `modId = "foo" `},
+		{name: "hash in double quotes", in: `modId = "foo#bar" # trailing`, want: `modId = "foo#bar" `},
+		{name: "hash in single quotes", in: `modId = 'foo#bar' # trailing`, want: `modId = 'foo#bar' `},
+		{name: "escaped quote in double quotes", in: `modId = "foo\"#bar" # trailing`, want: `modId = "foo\"#bar" `},
+		{name: "escaped backslash before closing quote", in: `modId = "foo\\" # comment`, want: `modId = "foo\\" `},
+		{name: "backslash in single quotes is literal", in: `modId = 'foo\' # comment`, want: `modId = 'foo\' `},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := stripTomlComment(tc.in); got != tc.want {
+				t.Fatalf("stripTomlComment(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
 	}
 }
 

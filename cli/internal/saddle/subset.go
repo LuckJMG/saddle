@@ -3,7 +3,9 @@ package saddle
 import (
 	"archive/zip"
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,6 +14,8 @@ import (
 	"sort"
 	"strings"
 )
+
+const maxMetadataBytes = 1 * 1024 * 1024
 
 var runtimeModIDs = map[string]bool{
 	"minecraft":    true,
@@ -67,7 +71,7 @@ func runSubset(out io.Writer, args []string) int {
 		return writeError(out, ExitUsageError, "invalid_args", "--to must not point to the same directory as --from")
 	}
 
-	requested := parseModList(*includeRaw)
+	requested := dedupeLower(strings.Split(*includeRaw, ","))
 	if len(requested) == 0 {
 		return writeError(out, ExitUsageError, "invalid_args", "--include must contain at least one mod ID")
 	}
@@ -205,20 +209,6 @@ func sameDirectory(a, b string) bool {
 	return errA == nil && errB == nil && filepath.Clean(ra) == filepath.Clean(rb)
 }
 
-func parseModList(raw string) []string {
-	seen := make(map[string]bool)
-	var out []string
-	for _, part := range strings.Split(raw, ",") {
-		id := strings.ToLower(strings.TrimSpace(part))
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		out = append(out, id)
-	}
-	return out
-}
-
 func scanModsDirectory(dir string) (map[string]*modMetadata, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -231,7 +221,10 @@ func scanModsDirectory(dir string) (map[string]*modMetadata, error) {
 		}
 		absPath := filepath.Join(dir, entry.Name())
 		meta, err := readJarMetadata(absPath, entry.Name())
-		if err != nil || meta == nil {
+		if err != nil {
+			return nil, fmt.Errorf("cannot read %s: %w", entry.Name(), err)
+		}
+		if meta == nil {
 			continue
 		}
 		for _, id := range meta.ModIDs {
@@ -260,23 +253,26 @@ func readJarMetadata(absPath, fileName string) (*modMetadata, error) {
 
 	if f := files["META-INF/neoforge.mods.toml"]; f != nil {
 		ids, deps, err := parseModsToml(f)
-		if err == nil {
-			modIDs = append(modIDs, ids...)
-			requires = append(requires, deps...)
+		if err != nil {
+			return nil, fmt.Errorf("META-INF/neoforge.mods.toml: %w", err)
 		}
+		modIDs = append(modIDs, ids...)
+		requires = append(requires, deps...)
 	} else if f := files["META-INF/mods.toml"]; f != nil {
 		ids, deps, err := parseModsToml(f)
-		if err == nil {
-			modIDs = append(modIDs, ids...)
-			requires = append(requires, deps...)
+		if err != nil {
+			return nil, fmt.Errorf("META-INF/mods.toml: %w", err)
 		}
+		modIDs = append(modIDs, ids...)
+		requires = append(requires, deps...)
 	}
 	if f := files["fabric.mod.json"]; f != nil {
 		ids, deps, err := parseFabricModJSON(f)
-		if err == nil {
-			modIDs = append(modIDs, ids...)
-			requires = append(requires, deps...)
+		if err != nil {
+			return nil, fmt.Errorf("fabric.mod.json: %w", err)
 		}
+		modIDs = append(modIDs, ids...)
+		requires = append(requires, deps...)
 	}
 
 	if len(modIDs) == 0 {
@@ -290,12 +286,28 @@ func readJarMetadata(absPath, fileName string) (*modMetadata, error) {
 	}, nil
 }
 
+func readMetadataBytes(r io.Reader) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, maxMetadataBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxMetadataBytes {
+		return nil, fmt.Errorf("metadata entry exceeds %d byte limit", maxMetadataBytes)
+	}
+	return raw, nil
+}
+
 func parseModsToml(f *zip.File) ([]string, []string, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rc.Close()
+
+	raw, err := readMetadataBytes(rc)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	var modIDs []string
 	var requires []string
@@ -315,7 +327,7 @@ func parseModsToml(f *zip.File) ([]string, []string, error) {
 		depMandatory = false
 	}
 
-	scanner := bufio.NewScanner(rc)
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		line := strings.TrimSpace(stripTomlComment(scanner.Text()))
 		if line == "" {
@@ -374,12 +386,17 @@ func parseFabricModJSON(f *zip.File) ([]string, []string, error) {
 	}
 	defer rc.Close()
 
+	raw, err := readMetadataBytes(rc)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	var doc struct {
 		ID       string         `json:"id"`
 		Provides []string       `json:"provides"`
 		Depends  map[string]any `json:"depends"`
 	}
-	if err := json.NewDecoder(rc).Decode(&doc); err != nil {
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		return nil, nil, err
 	}
 	var ids []string
@@ -397,13 +414,31 @@ func parseFabricModJSON(f *zip.File) ([]string, []string, error) {
 func stripTomlComment(line string) string {
 	inSingle := false
 	inDouble := false
+	escaped := false
 	for i := 0; i < len(line); i++ {
 		c := line[i]
-		if c == '\'' && !inDouble {
-			inSingle = !inSingle
-		} else if c == '"' && !inSingle && (i == 0 || line[i-1] != '\\') {
-			inDouble = !inDouble
-		} else if c == '#' && !inSingle && !inDouble {
+		if inDouble {
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inDouble = false
+			}
+			continue
+		}
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			}
+			continue
+		}
+		switch c {
+		case '\'':
+			inSingle = true
+		case '"':
+			inDouble = true
+		case '#':
 			return line[:i]
 		}
 	}
@@ -448,7 +483,9 @@ func cleanJarFiles(dir string) error {
 }
 
 func placeJar(src, dst string, copyMode bool) error {
-	_ = os.Remove(dst)
+	if err := os.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if !copyMode {
 		return os.Symlink(src, dst)
 	}
