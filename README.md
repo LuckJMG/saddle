@@ -116,6 +116,36 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
     ./cli/saddle subset --from ./pack/mods --to ./test-run/mods --include saddle,mymod --clean
     ```
 
+### Server tools
+
+The server bridge registers these tools on every supported adapter. Run `saddle tools` to see the arguments of each tool.
+
+| Tool | Description |
+| --- | --- |
+| `server.status` | Returns the Minecraft version, the players, the dimensions, and the tick time. |
+| `server.command` | Runs a command as the server at permission level 4. |
+| `server.logs` | Returns captured WARN and ERROR log entries after a cursor. |
+| `server.wait_ticks` | Waits for a number of server ticks. |
+| `player.spawn` | Spawns a simulated player. |
+| `player.list` | Lists the simulated players. |
+| `player.state` | Returns the position, health, food, and inventory of a simulated player. |
+| `player.messages` | Returns the chat and action bar messages that a simulated player received. |
+| `player.despawn` | Disconnects a simulated player. |
+| `player.move` | Teleports, rotates, and sets the sneak state of a simulated player. |
+| `player.interact_block` | Uses the held item on a block face. |
+| `player.use_item` | Uses the held item, optionally for a number of ticks. |
+| `player.select_slot` | Selects a hotbar slot. |
+| `player.drop_item` | Drops one item or the full held stack. |
+| `player.attack_entity` | Attacks an entity. |
+| `player.interact_entity` | Interacts with an entity. |
+| `player.break_block` | Breaks a block at once. |
+| `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
+| `container.state` | Returns the slots of the open container. |
+| `container.click` | Clicks a container slot. |
+| `container.close` | Closes the open container. |
+
+The optional client bridge adds the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads.
+
 ### Troubleshoot Saddle
 
 | Issue | Solution |
