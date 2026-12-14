@@ -94,6 +94,25 @@ func TestAdapterContract(t *testing.T) {
 		}
 	}
 
+	// resetBot gives a bot a known state, because Minecraft restores the saved position, health,
+	// and inventory of a fixed name on spawn, and a failed earlier run can leave a bot dead or in the void.
+	resetBot := func(name string) map[string]any {
+		t.Helper()
+		if state := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, name)); state["isAlive"] == true {
+			callOK("server.command", fmt.Sprintf(`{"command":"kill %s"}`, name))
+		}
+		callOK("player.respawn", fmt.Sprintf(`{"name":"%s"}`, name))
+		for _, command := range []string{"effect clear %s", "clear %s", "experience set %s 0 levels"} {
+			callOK("server.command", fmt.Sprintf(`{"command":"`+command+`"}`, name))
+		}
+		callOK("player.move", fmt.Sprintf(`{"name":"%s","sneaking":false}`, name))
+		state := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, name))
+		if state["isAlive"] != true || state["dimension"] != "minecraft:overworld" {
+			t.Fatalf("reset of %s did not give a living player in minecraft:overworld: %v", name, state)
+		}
+		return state
+	}
+
 	// 1. Bridge status and full canonical tool catalog.
 	code, statusPayload := runCLI("status")
 	if code != ExitOK || statusPayload["ok"] != true || statusPayload["status"] != "ready" {
@@ -205,9 +224,10 @@ func TestAdapterContract(t *testing.T) {
 	if uuidB == "" || spawnB["gameMode"] != "survival" {
 		t.Fatalf("unexpected player.spawn result for %s: %v", botB, spawnB)
 	}
-	// Saved inventories and dropped stone from an earlier run would change the item counts below.
+	// The reset also clears the saved inventory. Dropped stone from an earlier run would change the item counts below.
+	resetA := resetBot(botA)
+	resetBot(botB)
 	for _, bot := range []string{botA, botB} {
-		callOK("server.command", fmt.Sprintf(`{"command":"clear %s"}`, bot))
 		callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run kill @e[type=item,distance=..16]"}`, bot))
 	}
 
@@ -295,9 +315,10 @@ func TestAdapterContract(t *testing.T) {
 	callExpectErr("player.chat", fmt.Sprintf(`{"name":"%s","message":"bad\u0007char"}`, botA), "invalid_args")
 
 	// 6. player.move (with lookAt and persistent sneaking) + temporary sneak override in interact_block.
-	bx, _ := spawnA["x"].(float64)
-	by, _ := spawnA["y"].(float64)
-	bz, _ := spawnA["z"].(float64)
+	// The respawn in resetBot moves botA, so read its position from the reset and not from the spawn.
+	bx, _ := resetA["x"].(float64)
+	by, _ := resetA["y"].(float64)
+	bz, _ := resetA["z"].(float64)
 	moved := callOK("player.move", fmt.Sprintf(
 		`{"name":"%s","x":%f,"y":%f,"z":%f,"lookAt":{"x":%f,"y":%f,"z":%f},"sneaking":true}`,
 		botA, bx, by, bz, bx, by-4, bz,
