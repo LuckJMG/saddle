@@ -12,7 +12,7 @@ When you develop a Minecraft mod or modpack with a coding agent, the agent can e
 
 [![Saddle demo: the CLI drives a simulated player in a live Minecraft session](docs/saddle-demo.gif)](docs/saddle-demo.mp4)
 
-In the demo, the Saddle CLI spawns a simulated player in a live NeoForge 1.21.1 session. The player walks to an ore, mines it at the real destroy speed, and takes items from a chest. The real Minecraft client shows each action.
+In the demo above, the Saddle command-line interface (CLI) spawns a simulated player in a live NeoForge 1.21.1 session, where the player walks to an ore block, mines it at the real destroy speed, and takes items from a chest while the real Minecraft client displays each action.
 
 ```mermaid
 ---
@@ -51,20 +51,20 @@ flowchart LR
   class agent,ext,bridge context
 ```
 
-Saddle helps you test both server logic and client behavior without changing how Minecraft works. Most tests run fast inside the server process through simulated players that mods treat as real players. When a test needs screens, keybinds, resource reloads, or screenshots, the same Saddle jar also drives a real Minecraft client through its client bridge, with the same CLI. For large modpacks, Saddle includes a subset command that builds a minimal test `mods/` folder with only the mods and dependencies needed for the current test.
+Saddle lets you test both server logic and client behavior while leaving Minecraft mechanics untouched. Most tests run directly inside the server process through simulated players that mods treat as real players, so feedback stays fast. When a test requires screens, keybinds, resource reloads, or screenshots, the same Saddle jar also drives a real Minecraft client through its client bridge using the same CLI. In addition, modpack authors can use the `subset` command to assemble a minimal test `mods/` folder containing only the mods and dependencies needed for a given test.
 
-If your mod introduces custom mechanics, you can expose your own tools through a Saddle extension without modifying Saddle or third-party mods. Saddle is built strictly for local development and testing, so it stays disabled by default, accepts connections only from the local machine, and requires a per-session authentication token. It focuses on in-game testing and leaves building, launching, and downloading mods to Gradle, your launcher, or your modpack manager.
+When a mod introduces custom mechanics, you can expose dedicated tools through a Saddle extension without modifying Saddle or third-party mods. Because Saddle is built strictly for local development and testing, it remains disabled by default, accepts connections only from the local machine, and requires a per-session authentication token. It focuses on in-game testing, so building, launching, and downloading mods stay with Gradle, your launcher, or your modpack manager.
 
 ## Who this project is for
 
-Saddle is intended for Minecraft mod developers and modpack authors who work with coding agents and want those agents to test gameplay in a real local Minecraft session. It is also for developers who want to expose custom agent tools for their own mods or for third-party mods in a modpack.
+Saddle is intended for Minecraft mod developers and modpack authors who work with coding agents and want those agents to verify gameplay in a live local session, as well as developers who want to expose custom agent tools for their own mods or for third-party mods inside a modpack.
 
 ## Project dependencies
 
 Before you use Saddle, make sure that you have these tools installed:
 
-* Go 1.22 or newer to build the Saddle command-line interface (CLI).
-* Java 21 for Minecraft 1.21.1 mods (NeoForge or Fabric) or Java 17 for Minecraft 1.20.1 mods (Fabric or Forge). If the matching JDK is not installed locally, the Gradle wrapper downloads it automatically.
+* Go 1.22 or newer to build the Saddle CLI.
+* Java 21 for Minecraft 1.21.1 mods (NeoForge or Fabric) or Java 17 for Minecraft 1.20.1 mods (Fabric or Forge). If the matching Java Development Kit (JDK) is not installed locally, the Gradle wrapper downloads it automatically.
 * A local Minecraft server, a client, or both, running NeoForge 1.21.1, Fabric 1.21.1, Fabric 1.20.1, or Forge 1.20.1.
 
 ## Instructions for using Saddle
@@ -147,7 +147,7 @@ dependencies {
 
 ### Server tools
 
-The server bridge registers these tools on every supported adapter. Run `saddle tools` to see the arguments of each tool. A simulated player runs at most one action at a time, and a new action cancels the current one.
+The server bridge registers the tools below on every supported adapter, and you can run `saddle tools` at any time to inspect their arguments. Each simulated player runs at most one action at a time, so starting a new action cancels the current one.
 
 | Tool | Description |
 | --- | --- |
@@ -155,7 +155,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `server.command` | Runs a command as the server at permission level 4. |
 | `server.logs` | Returns captured WARN and ERROR log entries after a cursor. |
 | `server.wait_ticks` | Waits for a number of server ticks. |
-| `player.spawn` | Spawns a simulated player. On Minecraft 1.21.1, the optional `viewDistance` (2 to 32 chunks, default: the server view distance) sets the entity tracking range. |
+| `player.spawn` | Spawns a simulated player. On Minecraft 1.21.1, the optional `viewDistance` (2 to 32 chunks, defaulting to the server view distance) sets the entity tracking range. |
 | `player.list` | Lists the simulated players. |
 | `player.state` | Returns the position, health, food, inventory, held items, experience, effects, and the block in view of a simulated player. The `lookingAt` field has `type: "miss"` when no block is within reach. |
 | `player.chat` | Sends a chat message as a simulated player through the vanilla chat handler, so the chat events of the loader fire. The server must not enforce secure chat profiles. |
@@ -178,13 +178,9 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |
 
-To teleport or aim a simulated player, run the vanilla `tp` command with `server.command`, for example `execute in minecraft:the_nether run tp Bot1 10 64 10 90 0` or `tp Bot1 ~ ~ ~ facing 5 64 5`. Use `player.walk` for movement with physics.
+Several common operations use existing commands and tools directly. To teleport or aim a simulated player, run the vanilla `tp` command through `server.command`, for example `execute in minecraft:the_nether run tp Bot1 10 64 10 90 0` or `tp Bot1 ~ ~ ~ facing 5 64 5`, and use `player.walk` when you need movement with physics. Similarly, to inspect the Named Binary Tag (NBT) data of a block entity or an entity, run `data get` through `server.command`, for example `data get block x y z Items[0]` or `data get entity <uuid> Health`. To drop an item from hotbar slot `n` (`0` to `8`) while the inventory menu is open, call `player.select_slot` with `slot: n` followed by `container.click` with `slot: 36+n` and `clickType: "throw"`, where `button: 0` drops one item and `button: 1` drops the full stack.
 
-To read the NBT of a block entity or an entity, run the vanilla `data get` command with `server.command`, for example `data get block x y z Items[0]` or `data get entity <uuid> Health`.
-
-To drop an item from hotbar slot `n` (`0` to `8`) while the inventory menu is open, call `player.select_slot` with `slot: n` and `container.click` with `slot: 36+n` and `clickType: "throw"` (`button: 0` drops one item, and `button: 1` drops the whole stack).
-
-The client bridge is part of the same Saddle jar. When you enable Saddle in a Minecraft client, it registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads. Use `--client` to call them.
+The client bridge ships inside the same Saddle jar, so enabling Saddle in a Minecraft client automatically registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads, which you invoke by passing `--client`.
 
 ### Troubleshoot Saddle
 
@@ -198,7 +194,7 @@ The client bridge is part of the same Saddle jar. When you enable Saddle in a Mi
 
 ## Contributing guidelines
 
-Keep changes small, follow Conventional Commits, and follow the tool design principles in [AGENTS.md](AGENTS.md) (do not duplicate vanilla commands or existing tools, keep built-in tools mod-agnostic, enforce vanilla reach checks, keep JSON output schemas consistent, and never patch vanilla Minecraft behavior). Run the Go and Gradle test suites before you commit.
+Keep changes small, follow Conventional Commits, and follow the tool design invariants in [AGENTS.md](AGENTS.md), which keep built-in tools mod-agnostic, avoid duplicating vanilla commands or existing tools, enforce vanilla reach checks, keep JSON output schemas consistent, and preserve vanilla Minecraft behavior. Before committing, run both the Go and Gradle test suites.
 
 ```sh
 cd cli && go test ./...
@@ -207,15 +203,17 @@ cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.21.1:build :f
 
 ## Planned work
 
-- Support additional popular Minecraft version and mod loader combinations.
-- Add a legacy Saddle edition for older Minecraft versions.
-- Publish pre-built extensions for popular mods.
+Future releases will expand Saddle in three directions:
+
+* Support additional popular Minecraft version and mod loader combinations.
+* Add a legacy Saddle edition for older Minecraft versions.
+* Publish pre-built extensions for popular mods.
 
 ## Additional documentation
 
 * [Changelog](CHANGELOG.md) lists the notable changes of each release.
 * [Write a Saddle extension](docs/extensions.md) explains how to add custom tools for any mod.
-* [AGENTS.md](AGENTS.md) documents the repository layout, build commands, and test suites for contributors and coding agents.
+* [AGENTS.md](AGENTS.md) documents the architecture boundaries, design invariants, non-default commands, and known traps for contributors and coding agents.
 
 ## Terms of use
 
