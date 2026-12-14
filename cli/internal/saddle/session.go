@@ -15,10 +15,6 @@ type Session struct {
 	Token string `json:"token"`
 }
 
-func ResolveSessionPath(explicitPath string, getenv func(string) string, getwd func() (string, error)) (string, error) {
-	return ResolveSessionPathForTarget(explicitPath, false, getenv, getwd)
-}
-
 func ResolveSessionPathForTarget(explicitPath string, clientTarget bool, getenv func(string) string, getwd func() (string, error)) (string, error) {
 	if explicitPath != "" {
 		return explicitPath, nil

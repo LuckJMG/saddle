@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,12 +30,12 @@ func TestResolveSessionPathPriority(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := ResolveSessionPath("", func(string) string { return "" }, func() (string, error) { return nested, nil })
+	got, err := ResolveSessionPathForTarget("", false, func(string) string { return "" }, func() (string, error) { return nested, nil })
 	if err != nil || got != runSession {
 		t.Fatalf("expected %q, got %q (err=%v)", runSession, got, err)
 	}
 
-	got, err = ResolveSessionPath("", func(k string) string {
+	got, err = ResolveSessionPathForTarget("", false, func(k string) string {
 		if k == "SADDLE_SESSION" {
 			return "/from/env.json"
 		}
@@ -44,7 +45,7 @@ func TestResolveSessionPathPriority(t *testing.T) {
 		t.Fatalf("expected env override, got %q (err=%v)", got, err)
 	}
 
-	got, err = ResolveSessionPath("/from/flag.json", func(string) string { return "/from/env.json" }, func() (string, error) { return nested, nil })
+	got, err = ResolveSessionPathForTarget("/from/flag.json", false, func(string) string { return "/from/env.json" }, func() (string, error) { return nested, nil })
 	if err != nil || got != "/from/flag.json" {
 		t.Fatalf("expected flag override, got %q (err=%v)", got, err)
 	}
@@ -192,6 +193,7 @@ func TestCLIWaitReadyStoppedAndTimeout(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"ok":true,"status":"ready"}`))
 	}))
+	defer server.Close()
 
 	parsedURL, err := url.Parse(server.URL)
 	if err != nil {
@@ -254,6 +256,32 @@ func TestCLIReportsStaleSession(t *testing.T) {
 	code := Run([]string{"--session", sessionPath, "status"}, &out, func(string) string { return "" }, os.Getwd)
 	if code != ExitConnError || !bytes.Contains(out.Bytes(), []byte(`"connection_error"`)) || !bytes.Contains(out.Bytes(), []byte("probably stale: "+sessionPath)) {
 		t.Fatalf("expected stale session error, got code=%d out=%s", code, out.String())
+	}
+}
+
+func TestClientRejectsOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(bytes.Repeat([]byte("a"), maxResponseBytes+1))
+	}))
+	defer server.Close()
+
+	parsedURL, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(parsedURL.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := NewClient(Session{Host: "127.0.0.1", Port: port, Token: "token"}, 5*time.Second)
+	status, _, err := client.Do(http.MethodGet, "/health", nil)
+	if status != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d (err=%v)", status, err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected response size limit error, got %v", err)
 	}
 }
 

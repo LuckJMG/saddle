@@ -155,26 +155,21 @@ func runWait(
 		probeTimeout = timeout
 	}
 
-	for {
-		reached := false
-		if targetState == "ready" {
-			if sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd); err == nil {
-				if session, err := LoadSession(sessionPath); err == nil {
-					if status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil); err == nil && status >= 200 && status < 300 {
-						reached = true
-					}
-				}
-			}
-		} else {
-			sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd)
-			if err != nil {
-				reached = true
-			} else if session, err := LoadSession(sessionPath); err != nil {
-				reached = true
-			} else if status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil); err != nil || status < 200 || status >= 300 {
-				reached = true
-			}
+	isBridgeReady := func() bool {
+		sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd)
+		if err != nil {
+			return false
 		}
+		session, err := LoadSession(sessionPath)
+		if err != nil {
+			return false
+		}
+		status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil)
+		return err == nil && status >= 200 && status < 300
+	}
+
+	for {
+		reached := isBridgeReady() == (targetState == "ready")
 
 		if reached {
 			raw, _ := json.Marshal(struct {
