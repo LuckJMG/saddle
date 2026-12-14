@@ -2,6 +2,10 @@ plugins {
     `java-library`
 }
 
+base {
+    archivesName.set("saddle-core")
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)

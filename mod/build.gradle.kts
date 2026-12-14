@@ -1,8 +1,20 @@
+val saddleVersion = providers.gradleProperty("saddleVersion").orElse("0.1.0-SNAPSHOT").get()
+
 allprojects {
     group = "dev.saddle"
-    version = "0.1.0-SNAPSHOT"
+    version = saddleVersion
 
     repositories {
         mavenCentral()
+    }
+}
+
+subprojects {
+    tasks.withType<ProcessResources>().configureEach {
+        val props = mapOf("version" to project.version.toString())
+        inputs.properties(props)
+        filesMatching(listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml", "fabric.mod.json")) {
+            expand(props)
+        }
     }
 }
