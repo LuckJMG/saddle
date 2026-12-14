@@ -7,10 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -125,14 +123,7 @@ func TestCLICommandsAndExitCodes(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parsedURL, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(parsedURL.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
+	port := server.Listener.Addr().(*net.TCPAddr).Port
 
 	sessionPath := writeSessionFile(t, "127.0.0.1", port, token)
 	noEnv := func(string) string { return "" }
@@ -195,14 +186,7 @@ func TestCLIWaitReadyStoppedAndTimeout(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parsedURL, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(parsedURL.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
+	port := server.Listener.Addr().(*net.TCPAddr).Port
 
 	sessionDir := t.TempDir()
 	sessionPath := filepath.Join(sessionDir, ".saddle", "session.json")
@@ -266,17 +250,9 @@ func TestClientRejectsOversizedResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	parsedURL, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(parsedURL.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
+	port := server.Listener.Addr().(*net.TCPAddr).Port
 
-	client := NewClient(Session{Host: "127.0.0.1", Port: port, Token: "token"}, 5*time.Second)
-	status, _, err := client.Do(http.MethodGet, "/health", nil)
+	status, _, err := DoRequest(Session{Host: "127.0.0.1", Port: port, Token: "token"}, 5*time.Second, http.MethodGet, "/health", nil)
 	if status != http.StatusOK {
 		t.Fatalf("expected HTTP 200, got %d (err=%v)", status, err)
 	}

@@ -251,17 +251,14 @@ func readJarMetadata(absPath, fileName string) (*modMetadata, error) {
 	var modIDs []string
 	var requires []string
 
-	if f := files["META-INF/neoforge.mods.toml"]; f != nil {
-		ids, deps, err := parseModsToml(f)
+	tomlFile := files["META-INF/neoforge.mods.toml"]
+	if tomlFile == nil {
+		tomlFile = files["META-INF/mods.toml"]
+	}
+	if tomlFile != nil {
+		ids, deps, err := parseModsToml(tomlFile)
 		if err != nil {
-			return nil, fmt.Errorf("META-INF/neoforge.mods.toml: %w", err)
-		}
-		modIDs = append(modIDs, ids...)
-		requires = append(requires, deps...)
-	} else if f := files["META-INF/mods.toml"]; f != nil {
-		ids, deps, err := parseModsToml(f)
-		if err != nil {
-			return nil, fmt.Errorf("META-INF/mods.toml: %w", err)
+			return nil, fmt.Errorf("%s: %w", tomlFile.Name, err)
 		}
 		modIDs = append(modIDs, ids...)
 		requires = append(requires, deps...)
@@ -286,8 +283,14 @@ func readJarMetadata(absPath, fileName string) (*modMetadata, error) {
 	}, nil
 }
 
-func readMetadataBytes(r io.Reader) ([]byte, error) {
-	raw, err := io.ReadAll(io.LimitReader(r, maxMetadataBytes+1))
+func readMetadataBytes(f *zip.File) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(rc, maxMetadataBytes+1))
 	if err != nil {
 		return nil, err
 	}
@@ -298,13 +301,7 @@ func readMetadataBytes(r io.Reader) ([]byte, error) {
 }
 
 func parseModsToml(f *zip.File) ([]string, []string, error) {
-	rc, err := f.Open()
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rc.Close()
-
-	raw, err := readMetadataBytes(rc)
+	raw, err := readMetadataBytes(f)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -380,13 +377,7 @@ func parseModsToml(f *zip.File) ([]string, []string, error) {
 }
 
 func parseFabricModJSON(f *zip.File) ([]string, []string, error) {
-	rc, err := f.Open()
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rc.Close()
-
-	raw, err := readMetadataBytes(rc)
+	raw, err := readMetadataBytes(f)
 	if err != nil {
 		return nil, nil, err
 	}

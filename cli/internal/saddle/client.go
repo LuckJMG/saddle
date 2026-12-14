@@ -11,35 +11,23 @@ import (
 
 const maxResponseBytes = 4 * 1024 * 1024
 
-type Client struct {
-	baseURL string
-	token   string
-	http    *http.Client
-}
-
-func NewClient(session Session, timeout time.Duration) *Client {
-	return &Client{
-		baseURL: fmt.Sprintf("http://%s:%d", session.Host, session.Port),
-		token:   session.Token,
-		http:    &http.Client{Timeout: timeout},
-	}
-}
-
-func (c *Client) Do(method, path string, body []byte) (int, []byte, error) {
+func DoRequest(session Session, timeout time.Duration, method, path string, body []byte) (int, []byte, error) {
 	var bodyReader io.Reader
 	if body != nil {
 		bodyReader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequest(method, c.baseURL+path, bodyReader)
+	baseURL := fmt.Sprintf("http://%s:%d", session.Host, session.Port)
+	req, err := http.NewRequest(method, baseURL+path, bodyReader)
 	if err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Authorization", "Bearer "+session.Token)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	resp, err := c.http.Do(req)
+	httpClient := &http.Client{Timeout: timeout}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}

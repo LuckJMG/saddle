@@ -150,10 +150,7 @@ func runWait(
 
 	start := time.Now()
 	deadline := start.Add(timeout)
-	probeTimeout := 2 * time.Second
-	if timeout < probeTimeout {
-		probeTimeout = timeout
-	}
+	probeTimeout := min(timeout, 2*time.Second)
 
 	isBridgeReady := func() bool {
 		sessionPath, err := ResolveSessionPathForTarget(sessionFlag, clientTarget, getenv, getwd)
@@ -164,7 +161,7 @@ func runWait(
 		if err != nil {
 			return false
 		}
-		status, _, err := NewClient(session, probeTimeout).Do(http.MethodGet, "/health", nil)
+		status, _, err := DoRequest(session, probeTimeout, http.MethodGet, "/health", nil)
 		return err == nil && status >= 200 && status < 300
 	}
 
@@ -188,10 +185,7 @@ func runWait(
 		if time.Now().After(deadline) {
 			return writeError(out, ExitConnError, "wait_timeout", fmt.Sprintf("timed out after %s waiting for bridge to be %s", timeout, targetState))
 		}
-		sleepDur := *intervalFlag
-		if remaining := time.Until(deadline); remaining < sleepDur {
-			sleepDur = remaining
-		}
+		sleepDur := min(*intervalFlag, time.Until(deadline))
 		if sleepDur > 0 {
 			time.Sleep(sleepDur)
 		}
@@ -218,7 +212,7 @@ func callBridge(
 		return writeError(out, ExitConnError, "invalid_session", err.Error())
 	}
 
-	status, raw, err := NewClient(session, timeout).Do(method, path, body)
+	status, raw, err := DoRequest(session, timeout, method, path, body)
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		return writeError(out, ExitConnError, "connection_error", fmt.Sprintf(
 			"no bridge at %s:%d. The session file is probably stale: %s. Start Minecraft with Saddle enabled, or delete the file.",
