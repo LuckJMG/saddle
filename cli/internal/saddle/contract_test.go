@@ -23,7 +23,6 @@ var expectedStandardTools = []string{
 	"player.respawn",
 	"player.command",
 	"player.chat",
-	"player.move",
 	"player.walk",
 	"player.interact_block",
 	"player.use_item",
@@ -105,7 +104,6 @@ func TestAdapterContract(t *testing.T) {
 		for _, command := range []string{"effect clear %s", "clear %s", "experience set %s 0 levels"} {
 			callOK("server.command", fmt.Sprintf(`{"command":"`+command+`"}`, name))
 		}
-		callOK("player.move", fmt.Sprintf(`{"name":"%s","sneaking":false}`, name))
 		state := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, name))
 		if state["isAlive"] != true || state["dimension"] != "minecraft:overworld" {
 			t.Fatalf("reset of %s did not give a living player in minecraft:overworld: %v", name, state)
@@ -314,29 +312,24 @@ func TestAdapterContract(t *testing.T) {
 	callExpectErr("player.chat", fmt.Sprintf(`{"name":"%s","message":"/time query daytime"}`, botA), "invalid_args")
 	callExpectErr("player.chat", fmt.Sprintf(`{"name":"%s","message":"bad\u0007char"}`, botA), "invalid_args")
 
-	// 6. player.move (with lookAt and persistent sneaking) + temporary sneak override in interact_block.
+	// 6. Aim with tp, and the temporary sneak override of player.interact_block.
 	// The respawn in resetBot moves botA, so read its position from the reset and not from the spawn.
 	bx, _ := resetA["x"].(float64)
 	by, _ := resetA["y"].(float64)
 	bz, _ := resetA["z"].(float64)
-	moved := callOK("player.move", fmt.Sprintf(
-		`{"name":"%s","x":%f,"y":%f,"z":%f,"lookAt":{"x":%f,"y":%f,"z":%f},"sneaking":true}`,
-		botA, bx, by, bz, bx, by-4, bz,
-	))
-	if moved["sneaking"] != true {
-		t.Fatalf("expected sneaking=true after player.move, got %v", moved)
-	}
+	callOK("server.command", fmt.Sprintf(`{"command":"tp %s %f %f %f facing %f %f %f"}`, botA, bx, by, bz, bx, by-4, bz))
 
+	// The respawn leaves botA not sneaking, so the override must report true and then restore false.
 	interacted := callOK("player.interact_block", fmt.Sprintf(
-		`{"name":"%s","x":%d,"y":%d,"z":%d,"face":"up","sneaking":false}`,
+		`{"name":"%s","x":%d,"y":%d,"z":%d,"face":"up","sneaking":true}`,
 		botA, int(bx), int(by)-1, int(bz),
 	))
-	if interacted["sneaking"] != false || interacted["interactionResult"] == nil {
+	if interacted["sneaking"] != true || interacted["interactionResult"] == nil {
 		t.Fatalf("unexpected player.interact_block result: %v", interacted)
 	}
 	stateAfterOverride := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
-	if stateAfterOverride["sneaking"] != true {
-		t.Fatalf("expected persistent sneaking=true to be restored after temporary override, got %v", stateAfterOverride)
+	if stateAfterOverride["sneaking"] != false {
+		t.Fatalf("expected sneaking=false to be restored after the temporary override, got %v", stateAfterOverride)
 	}
 	lookingAt, ok := stateAfterOverride["lookingAt"].(map[string]any)
 	if !ok {
@@ -483,7 +476,7 @@ func TestAdapterContract(t *testing.T) {
 	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, x0+3, floorY+1, z0))
 	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+7, floorY-4, z0-1, x0+10, floorY-4, z0+1))
 	callOK("server.command", fmt.Sprintf(`{"command":"fill %d %d %d %d %d %d minecraft:stone"}`, x0+6, floorY-3, z0-1, x0+6, floorY, z0+1))
-	callOK("player.move", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
+	callOK("server.command", fmt.Sprintf(`{"command":"tp %s %f %d %f"}`, botB, float64(x0)+0.5, floorY+1, float64(z0)+0.5))
 	walkStart := callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f}`, botB, float64(x0)+9.5, floorY-3, float64(z0)+0.5))
 	if walkStart["status"] != "running" || walkStart["action"] != "walk" {
 		t.Fatalf("unexpected player.walk start result: %v", walkStart)
@@ -544,7 +537,7 @@ func TestAdapterContract(t *testing.T) {
 		callOK("player.respawn", fmt.Sprintf(`{"name":"%s"}`, botEnd))
 	}
 	// The teleport loads the End chunk, and the commands below need it loaded.
-	callOK("player.move", fmt.Sprintf(`{"name":"%s","dimension":"minecraft:the_end","x":100.5,"y":60,"z":0.5}`, botEnd))
+	callOK("server.command", fmt.Sprintf(`{"command":"execute in minecraft:the_end run tp %s 100.5 60 0.5"}`, botEnd))
 	callOK("server.wait_ticks", `{"ticks":20}`)
 	for _, command := range []string{
 		"execute in minecraft:the_end run fill 99 59 -1 105 59 1 minecraft:obsidian",
@@ -555,7 +548,7 @@ func TestAdapterContract(t *testing.T) {
 			t.Fatalf("End course command %q failed: %v", command, res)
 		}
 	}
-	callOK("player.move", fmt.Sprintf(`{"name":"%s","dimension":"minecraft:the_end","x":100.5,"y":60,"z":0.5}`, botEnd))
+	callOK("server.command", fmt.Sprintf(`{"command":"execute in minecraft:the_end run tp %s 100.5 60 0.5"}`, botEnd))
 	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":104.5,"y":60,"z":0.5}`, botEnd))
 	callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botEnd))
 	callOK("server.wait_ticks", `{"ticks":5}`)

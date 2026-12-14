@@ -20,7 +20,6 @@ public final class StandardTools {
     public static final String PLAYER_COMMAND = "player.command";
     public static final String PLAYER_CHAT = "player.chat";
 
-    public static final String PLAYER_MOVE = "player.move";
     public static final String PLAYER_INTERACT_BLOCK = "player.interact_block";
     public static final String PLAYER_USE_ITEM = "player.use_item";
     public static final String WORLD_NEARBY = "world.nearby";

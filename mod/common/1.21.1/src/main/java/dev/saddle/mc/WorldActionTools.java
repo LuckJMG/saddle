@@ -51,86 +51,12 @@ final class WorldActionTools {
         Objects.requireNonNull(runner, "runner");
         Objects.requireNonNull(manager, "manager");
 
-        registry.register(new MoveTool(runner, manager));
         registry.register(new InteractBlockTool(runner, manager));
         registry.register(new UseItemTool(runner, manager));
         registry.register(new NearbyTool(runner, manager));
         registry.register(new EntityCountTool(runner));
         registry.register(new BlockEntityTool(runner));
         registry.register(new EntityTool(runner));
-    }
-
-    private static final class MoveTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private MoveTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_MOVE;
-        }
-
-        @Override
-        public String description() {
-            return "Moves, orients, and sets sneak state for a simulated player (args: name, optional dimension, x, y, z, yaw, pitch, lookAt, sneaking)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            String dimension = ToolArgs.optionalString(args, "dimension");
-            Double x = ToolArgs.optionalDouble(args, "x");
-            Double y = ToolArgs.optionalDouble(args, "y");
-            Double z = ToolArgs.optionalDouble(args, "z");
-            Double yaw = ToolArgs.optionalDouble(args, "yaw");
-            Double pitch = ToolArgs.optionalDouble(args, "pitch");
-            Boolean sneaking = ToolArgs.optionalNullableBoolean(args, "sneaking");
-            JsonObject lookAt = ToolArgs.optionalObject(args, "lookAt");
-            Double lookX = lookAt != null ? ToolArgs.requireDouble(lookAt, "x") : null;
-            Double lookY = lookAt != null ? ToolArgs.requireDouble(lookAt, "y") : null;
-            Double lookZ = lookAt != null ? ToolArgs.requireDouble(lookAt, "z") : null;
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                ServerLevel targetLevel = dimension != null
-                    ? SimulatedPlayerManager.resolveLevel(server, dimension)
-                    : player.serverLevel();
-
-                double targetX = x != null ? x : player.getX();
-                double targetY = y != null ? y : player.getY();
-                double targetZ = z != null ? z : player.getZ();
-
-                float targetYaw = yaw != null ? yaw.floatValue() : player.getYRot();
-                float targetPitch = pitch != null ? pitch.floatValue() : player.getXRot();
-                if (lookAt != null) {
-                    double eyeY = targetY + player.getEyeHeight();
-                    ToolArgs.LookRotation rotation = ToolArgs.computeLookAt(targetX, eyeY, targetZ, lookX, lookY, lookZ);
-                    targetYaw = rotation.yaw();
-                    targetPitch = rotation.pitch();
-                }
-
-                player.teleportTo(targetLevel, targetX, targetY, targetZ, targetYaw, targetPitch);
-                player.setYHeadRot(targetYaw);
-                if (sneaking != null) {
-                    player.setShiftKeyDown(sneaking);
-                }
-
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("dimension", player.serverLevel().dimension().location().toString());
-                result.addProperty("x", player.getX());
-                result.addProperty("y", player.getY());
-                result.addProperty("z", player.getZ());
-                result.addProperty("yaw", player.getYRot());
-                result.addProperty("pitch", player.getXRot());
-                result.addProperty("sneaking", player.isShiftKeyDown());
-                return result;
-            });
-        }
     }
 
     private static final class InteractBlockTool implements SaddleTool {

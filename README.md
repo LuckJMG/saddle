@@ -134,7 +134,6 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.despawn` | Disconnects a simulated player. |
 | `player.respawn` | Respawns a dead simulated player at its spawn point. |
 | `player.command` | Runs a command with a simulated player as the source and the permission level of that player. Use `server.command` with `op` to change the level. |
-| `player.move` | Teleports, rotates, and sets the sneak state of a simulated player. |
 | `player.walk` | Starts to walk a simulated player in a straight line to a target with vanilla gravity, collision, fall damage, and 1-block jumps. The action fails if the player rides an entity, gets stuck, or does not arrive within `maxTicks`. |
 | `player.interact_block` | Uses the held item on a block face. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |
@@ -153,6 +152,8 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `container.state` | Returns the slots of the open container. |
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |
+
+To teleport or aim a simulated player, run the vanilla `tp` command with `server.command`, for example `execute in minecraft:the_nether run tp Bot1 10 64 10 90 0` or `tp Bot1 ~ ~ ~ facing 5 64 5`. Use `player.walk` for movement with physics.
 
 The client bridge is part of the same Saddle jar. When you enable Saddle in a Minecraft client, it registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads. Use `--client` to call them.
 
