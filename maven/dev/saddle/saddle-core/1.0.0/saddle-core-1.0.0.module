@@ -1,0 +1,98 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.saddle",
+    "module": "saddle-core",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.1.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.google.code.gson",
+          "module": "gson",
+          "version": {
+            "requires": "2.10.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "saddle-core-1.0.0.jar",
+          "url": "saddle-core-1.0.0.jar",
+          "size": 49756,
+          "sha512": "c26921af57ba3f10995fea33bafdbea81a47e5b0df06b38726a7f00f2fa795cb1e27a3ab64a001c8abd6b84f69630ba763571296501208ce481bf43934f5debc",
+          "sha256": "e261b2064f675d18e583d6d65b27fde267d5679930f507e7b0bec7c9e863b7c8",
+          "sha1": "99780290cdc3942ed9d50949677192ac84254d4e",
+          "md5": "ff5f02c9f768589ee39475fd2e542832"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "com.google.code.gson",
+          "module": "gson",
+          "version": {
+            "requires": "2.10.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "saddle-core-1.0.0.jar",
+          "url": "saddle-core-1.0.0.jar",
+          "size": 49756,
+          "sha512": "c26921af57ba3f10995fea33bafdbea81a47e5b0df06b38726a7f00f2fa795cb1e27a3ab64a001c8abd6b84f69630ba763571296501208ce481bf43934f5debc",
+          "sha256": "e261b2064f675d18e583d6d65b27fde267d5679930f507e7b0bec7c9e863b7c8",
+          "sha1": "99780290cdc3942ed9d50949677192ac84254d4e",
+          "md5": "ff5f02c9f768589ee39475fd2e542832"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "saddle-core-1.0.0-sources.jar",
+          "url": "saddle-core-1.0.0-sources.jar",
+          "size": 20708,
+          "sha512": "bf949c0968a937c971765bdf1c29bec8a7149c6ac7fe97d9c935698bfc95ba2a6a6bbe62f5560ce336ff1de62a349ac02752dad47512132cc5e18629d405ff0f",
+          "sha256": "a95f1eb0114b13081a48b6febdc82dd15bce8a21febedc0cdf4687e07c8473f1",
+          "sha1": "3fce5ed9b2ff8e6d358e92653922fbf85263e9a6",
+          "md5": "a3fc10fa028e9a908b6f530e8bfb62dc"
+        }
+      ]
+    }
+  ]
+}
