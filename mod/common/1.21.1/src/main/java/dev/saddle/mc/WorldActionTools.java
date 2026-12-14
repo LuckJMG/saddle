@@ -67,7 +67,7 @@ final class WorldActionTools {
 
         @Override
         public String description() {
-            return "Right-clicks a block via ServerPlayerGameMode.useItemOn (args: name, x, y, z, optional face, hand, sneaking)";
+            return "Right-clicks a block via ServerPlayerGameMode.useItemOn; fails with invalid_args if the block is out of vanilla reach (args: name, x, y, z, optional face, hand, sneaking, ignoreReach)";
         }
 
         @Override
@@ -79,12 +79,16 @@ final class WorldActionTools {
             String faceName = ToolArgs.parseFaceName(ToolArgs.optionalString(args, "face"));
             String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
             Boolean sneakingOverride = ToolArgs.optionalNullableBoolean(args, "sneaking");
+            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 Direction face = toDirection(faceName);
                 InteractionHand hand = toHand(handName);
                 BlockPos pos = new BlockPos(x, y, z);
+                if (!ignoreReach) {
+                    SimulatedPlayerManager.requireBlockInReach(player, pos);
+                }
                 Vec3 hitLocation = Vec3.atCenterOf(pos).add(
                     face.getStepX() * 0.5,
                     face.getStepY() * 0.5,

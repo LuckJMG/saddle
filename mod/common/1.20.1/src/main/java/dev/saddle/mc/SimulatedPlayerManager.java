@@ -29,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Manages simulated ServerPlayer instances on the Minecraft server thread.
@@ -184,6 +186,20 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             result.add("lookingAt", lookingAt);
         }
         return result;
+    }
+
+    /** Throws invalid_args unless the player can reach the block, with the check of ServerGamePacketListenerImpl.handleUseItemOn. */
+    static void requireBlockInReach(ServerPlayer player, BlockPos pos) throws ToolException {
+        if (player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > ServerGamePacketListenerImpl.MAX_INTERACTION_DISTANCE) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Block " + pos.toShortString() + " is out of reach");
+        }
+    }
+
+    /** Throws invalid_args unless the player can reach the entity, with the check of ServerGamePacketListenerImpl.handleInteract. */
+    static void requireEntityInReach(ServerPlayer player, Entity target) throws ToolException {
+        if (target.getBoundingBox().distanceToSqr(player.getEyePosition()) >= ServerGamePacketListenerImpl.MAX_INTERACTION_DISTANCE) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Entity " + target.getUUID() + " is out of reach");
+        }
     }
 
     static JsonArray effectsJson(LivingEntity entity) {

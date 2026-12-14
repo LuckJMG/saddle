@@ -135,13 +135,13 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.respawn` | Respawns a dead simulated player at its spawn point. |
 | `player.command` | Runs a command with a simulated player as the source and the permission level of that player. Use `server.command` with `op` to change the level. |
 | `player.walk` | Starts to walk a simulated player in a straight line to a target with vanilla gravity, collision, fall damage, and 1-block jumps. If `sneaking` is true, the player walks slower and does not fall off edges. The action fails if the player rides an entity, gets stuck, or does not arrive within `maxTicks`. |
-| `player.interact_block` | Uses the held item on a block face. |
+| `player.interact_block` | Uses the held item on a block face. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |
 | `player.select_slot` | Selects a hotbar slot. |
 | `player.drop_item` | Drops one item or the full held stack. |
-| `player.attack_entity` | Attacks an entity. |
-| `player.interact_entity` | Interacts with an entity. |
-| `player.break_block` | Breaks a block at once. |
+| `player.attack_entity` | Attacks an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
+| `player.interact_entity` | Interacts with an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
+| `player.break_block` | Breaks a block at once. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.mine` | Starts to mine a block with the held item at the real destroy speed, through the vanilla destroy actions. The action ends when the block breaks, plus the 5-tick destroy delay of the client. |
 | `player.wait_action` | Waits until the current or last action (`player.walk` or `player.mine`) of a simulated player ends, and returns its status: `completed`, `failed`, or `canceled`. |
 | `player.cancel_action` | Cancels the running action of a simulated player. |

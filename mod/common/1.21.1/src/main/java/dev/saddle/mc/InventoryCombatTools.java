@@ -133,17 +133,21 @@ final class InventoryCombatTools {
 
         @Override
         public String description() {
-            return "Attacks an entity by UUID in the player's dimension via Player.attack (args: name, uuid)";
+            return "Attacks an entity by UUID in the player's dimension via Player.attack; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional ignoreReach)";
         }
 
         @Override
         public JsonElement execute(JsonObject args) throws ToolException {
             String name = ToolArgs.requireString(args, "name");
             UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
+            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 Entity target = requireTargetEntity(player, targetUuid);
+                if (!ignoreReach) {
+                    SimulatedPlayerManager.requireEntityInReach(player, target);
+                }
 
                 player.attack(target);
                 player.swing(InteractionHand.MAIN_HAND, true);
@@ -178,7 +182,7 @@ final class InventoryCombatTools {
 
         @Override
         public String description() {
-            return "Right-clicks an entity by UUID via Player.interactOn (args: name, uuid, optional hand)";
+            return "Right-clicks an entity by UUID via Player.interactOn; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional hand, ignoreReach)";
         }
 
         @Override
@@ -186,10 +190,14 @@ final class InventoryCombatTools {
             String name = ToolArgs.requireString(args, "name");
             UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
             String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
+            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 Entity target = requireTargetEntity(player, targetUuid);
+                if (!ignoreReach) {
+                    SimulatedPlayerManager.requireEntityInReach(player, target);
+                }
                 InteractionHand hand = "off".equals(handName) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 
                 InteractionResult interaction = player.interactOn(target, hand);
@@ -224,7 +232,7 @@ final class InventoryCombatTools {
 
         @Override
         public String description() {
-            return "Breaks a block via ServerPlayerGameMode.destroyBlock (args: name, x, y, z)";
+            return "Breaks a block via ServerPlayerGameMode.destroyBlock; fails with invalid_args if the block is out of vanilla reach (args: name, x, y, z, optional ignoreReach)";
         }
 
         @Override
@@ -233,10 +241,14 @@ final class InventoryCombatTools {
             int x = ToolArgs.requireInt(args, "x");
             int y = ToolArgs.requireInt(args, "y");
             int z = ToolArgs.requireInt(args, "z");
+            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
             return runner.run(server -> {
                 ServerPlayer player = manager.requirePlayer(name);
                 BlockPos pos = new BlockPos(x, y, z);
+                if (!ignoreReach) {
+                    SimulatedPlayerManager.requireBlockInReach(player, pos);
+                }
                 BlockState beforeState = player.serverLevel().getBlockState(pos);
                 String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
 

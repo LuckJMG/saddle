@@ -31,6 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -229,6 +230,20 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             result.add("lookingAt", lookingAt);
         }
         return result;
+    }
+
+    /** Throws invalid_args unless the player can reach the block, with the check of ServerGamePacketListenerImpl.handleUseItemOn. */
+    static void requireBlockInReach(ServerPlayer player, BlockPos pos) throws ToolException {
+        if (!player.canInteractWithBlock(pos, 1.0)) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Block " + pos.toShortString() + " is out of reach");
+        }
+    }
+
+    /** Throws invalid_args unless the player can reach the entity, with the check of ServerGamePacketListenerImpl.handleInteract. */
+    static void requireEntityInReach(ServerPlayer player, Entity target) throws ToolException {
+        if (!player.canInteractWithEntity(target.getBoundingBox(), 1.0)) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Entity " + target.getUUID() + " is out of reach");
+        }
     }
 
     static JsonArray effectsJson(LivingEntity entity) {

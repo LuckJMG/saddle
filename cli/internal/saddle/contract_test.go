@@ -368,6 +368,19 @@ func TestAdapterContract(t *testing.T) {
 	if broken["destroyed"] != true || broken["block"] != "minecraft:air" {
 		t.Fatalf("unexpected player.break_block result: %v", broken)
 	}
+	// The block tools reject a block 20 blocks away, unless ignoreReach is true.
+	farX, farY, farZ := int(bx)+20, int(by), int(bz)
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:air"}`, farX, farY, farZ))
+	})
+	callOK("server.command", fmt.Sprintf(`{"command":"setblock %d %d %d minecraft:stone"}`, farX, farY, farZ))
+	farBlock := fmt.Sprintf(`"name":"%s","x":%d,"y":%d,"z":%d`, botA, farX, farY, farZ)
+	callExpectErr("player.interact_block", "{"+farBlock+"}", "invalid_args")
+	callOK("player.interact_block", "{"+farBlock+`,"ignoreReach":true}`)
+	callExpectErr("player.break_block", "{"+farBlock+"}", "invalid_args")
+	if farBroken := callOK("player.break_block", "{"+farBlock+`,"ignoreReach":true}`); farBroken["destroyed"] != true {
+		t.Fatalf("expected player.break_block with ignoreReach to break the far block, got %v", farBroken)
+	}
 
 	// world.entity_count: a small query without a radius limit.
 	playerCount := callOK("world.entity_count", `{"dimension":"minecraft:overworld","type":"minecraft:player"}`)
@@ -482,9 +495,18 @@ func TestAdapterContract(t *testing.T) {
 	if dropRes["dropped"] != true || int(dropRes["count"].(float64)) != 1 {
 		t.Fatalf("expected player.drop_item to drop 1 stone leaving 1, got %v", dropRes)
 	}
+	// The walk course leaves botB far away, so bring it next to botA for the near-range checks.
+	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run tp %s ~1 ~ ~"}`, botA, botB))
 	callOK("player.interact_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
 	callOK("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidB))
 	callExpectErr("player.attack_entity", fmt.Sprintf(`{"name":"%s","uuid":"%s"}`, botA, uuidA), "invalid_args")
+	// The entity tools reject an entity 20 blocks away, unless ignoreReach is true.
+	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run tp %s ~20 ~ ~"}`, botA, botB))
+	farEntity := fmt.Sprintf(`"name":"%s","uuid":"%s"`, botA, uuidB)
+	callExpectErr("player.interact_entity", "{"+farEntity+"}", "invalid_args")
+	callOK("player.interact_entity", "{"+farEntity+`,"ignoreReach":true}`)
+	callExpectErr("player.attack_entity", "{"+farEntity+"}", "invalid_args")
+	callOK("player.attack_entity", "{"+farEntity+`,"ignoreReach":true}`)
 
 	// 10. Container tools.
 	cState := callOK("container.state", fmt.Sprintf(`{"name":"%s"}`, botA))
