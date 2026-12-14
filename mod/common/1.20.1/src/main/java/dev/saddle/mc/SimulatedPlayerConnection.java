@@ -10,10 +10,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundKeepAlivePacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
@@ -26,6 +28,7 @@ final class SimulatedPlayerConnection extends Connection {
     private final MessageBuffer messageBuffer = new MessageBuffer();
     private volatile boolean connected = true;
     private boolean disconnectionHandled = false;
+    private boolean respawnRequested = false;
     private PacketListener listener;
     private Component disconnectedReason;
 
@@ -80,6 +83,10 @@ final class SimulatedPlayerConnection extends Connection {
                 ? playerChat.unsignedContent().getString()
                 : playerChat.body().content();
             messageBuffer.record("player_chat", text);
+        } else if (packet instanceof ClientboundGameEventPacket gameEvent
+            && gameEvent.getEvent() == ClientboundGameEventPacket.WIN_GAME) {
+            // A client sends PERFORM_RESPAWN after the End credits, and the player stays out of any level until then.
+            respawnRequested = true;
         } else if (packet instanceof ClientboundDisguisedChatPacket disguisedChat) {
             messageBuffer.record("disguised_chat", disguisedChat.message().getString());
         }
@@ -123,6 +130,12 @@ final class SimulatedPlayerConnection extends Connection {
 
     @Override
     public void tick() {
+        if (connected && respawnRequested && listener instanceof ServerGamePacketListenerImpl gameListener) {
+            respawnRequested = false;
+            gameListener.handleClientCommand(
+                new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)
+            );
+        }
         if (connected && listener instanceof TickablePacketListener tickable) {
             tickable.tick();
         }

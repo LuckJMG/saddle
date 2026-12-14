@@ -27,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -40,7 +41,12 @@ import net.minecraft.world.phys.HitResult;
  * All methods must run on the server thread.
  */
 final class SimulatedPlayerManager implements SimulatedPlayerLookup {
-    private record Entry(String name, ServerPlayer player, SimulatedPlayerConnection connection) {}
+    /** Reads the player from the packet listener, because vanilla respawn replaces the ServerPlayer instance. */
+    private record Entry(String name, ServerGamePacketListenerImpl listener, SimulatedPlayerConnection connection) {
+        ServerPlayer player() {
+            return listener.player;
+        }
+    }
 
     /** A tick-driven activity of one simulated player, such as walking or mining. Runs on the server thread. */
     interface PlayerAction {
@@ -113,7 +119,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         }
         player.setGameMode(gameType);
 
-        players.put(key, new Entry(name, player, connection));
+        players.put(key, new Entry(name, player.connection, connection));
         return toSummaryJson(player);
     }
 
@@ -239,12 +245,10 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         if (!player.isDeadOrDying()) {
             throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Player '" + name + "' is alive");
         }
-        // The vanilla respawn packet path replaces the ServerPlayer instance and fires loader respawn events.
+        // The vanilla respawn packet path fires the loader respawn events.
         player.connection.handleClientCommand(
             new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)
         );
-        ServerPlayer respawned = player.connection.player;
-        players.put(normalizeKey(name), new Entry(entry.name(), respawned, entry.connection()));
         return state(name);
     }
 
