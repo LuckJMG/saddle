@@ -29,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -169,15 +170,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         result.addProperty("experienceProgress", player.experienceProgress);
         result.addProperty("totalExperience", player.totalExperience);
 
-        JsonArray effectsJson = new JsonArray();
-        for (MobEffectInstance effect : player.getActiveEffects()) {
-            JsonObject effectJson = new JsonObject();
-            effectJson.addProperty("effect", BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString());
-            effectJson.addProperty("amplifier", effect.getAmplifier());
-            effectJson.addProperty("durationTicks", effect.getDuration());
-            effectsJson.add(effectJson);
-        }
-        result.add("effects", effectsJson);
+        result.add("effects", effectsJson(player));
 
         HitResult hit = player.pick(player.isCreative() ? 5.0 : 4.5, 1.0F, false);
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
@@ -191,6 +184,18 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             result.add("lookingAt", lookingAt);
         }
         return result;
+    }
+
+    static JsonArray effectsJson(LivingEntity entity) {
+        JsonArray effectsJson = new JsonArray();
+        for (MobEffectInstance effect : entity.getActiveEffects()) {
+            JsonObject effectJson = new JsonObject();
+            effectJson.addProperty("effect", BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString());
+            effectJson.addProperty("amplifier", effect.getAmplifier());
+            effectJson.addProperty("durationTicks", effect.getDuration());
+            effectsJson.add(effectJson);
+        }
+        return effectsJson;
     }
 
     private static JsonObject itemJson(ItemStack stack) {

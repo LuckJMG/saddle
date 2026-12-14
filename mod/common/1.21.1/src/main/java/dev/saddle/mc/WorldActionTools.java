@@ -12,15 +12,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,6 +57,7 @@ final class WorldActionTools {
         registry.register(new NearbyTool(runner, manager));
         registry.register(new EntityCountTool(runner));
         registry.register(new BlockEntityTool(runner));
+        registry.register(new EntityTool(runner));
     }
 
     private static final class MoveTool implements SaddleTool {
@@ -539,6 +543,75 @@ final class WorldActionTools {
                 String snbt = blockEntity.saveWithoutMetadata(level.registryAccess()).toString();
                 boolean truncated = snbt.length() > maxLength;
                 result.addProperty("blockEntity", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString());
+                result.addProperty("nbt", truncated ? snbt.substring(0, maxLength) : snbt);
+                result.addProperty("nbtLength", snbt.length());
+                result.addProperty("truncated", truncated);
+                return result;
+            });
+        }
+    }
+
+    private static final class EntityTool implements SaddleTool {
+        private final ServerThreadRunner runner;
+
+        private EntityTool(ServerThreadRunner runner) {
+            this.runner = runner;
+        }
+
+        @Override
+        public String name() {
+            return StandardTools.WORLD_ENTITY;
+        }
+
+        @Override
+        public String description() {
+            return "Returns the state and the NBT (SNBT) of one loaded entity in any dimension (args: uuid, optional maxLength 1..65536)";
+        }
+
+        @Override
+        public JsonElement execute(JsonObject args) throws ToolException {
+            UUID uuid = ToolArgs.requireUuid(args, "uuid");
+            int maxLength = ToolArgs.parseBoundedInt(args, "maxLength", DEFAULT_MAX_NBT_LENGTH, 1, MAX_NBT_LENGTH);
+
+            return runner.run(server -> {
+                Entity entity = null;
+                for (ServerLevel level : server.getAllLevels()) {
+                    entity = level.getEntity(uuid);
+                    if (entity != null) {
+                        break;
+                    }
+                }
+                if (entity == null) {
+                    throw new ToolException(StandardTools.ERR_ENTITY_NOT_FOUND, "No loaded entity with UUID " + uuid);
+                }
+
+                JsonObject result = new JsonObject();
+                result.addProperty("uuid", entity.getUUID().toString());
+                result.addProperty("id", entity.getId());
+                result.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+                result.addProperty("name", entity.getName().getString());
+                result.addProperty("dimension", entity.level().dimension().location().toString());
+                result.addProperty("x", entity.getX());
+                result.addProperty("y", entity.getY());
+                result.addProperty("z", entity.getZ());
+                result.addProperty("yaw", entity.getYRot());
+                result.addProperty("pitch", entity.getXRot());
+                result.addProperty("isAlive", entity.isAlive());
+                if (entity.getVehicle() != null) {
+                    result.addProperty("vehicle", entity.getVehicle().getUUID().toString());
+                }
+                JsonArray passengers = new JsonArray();
+                for (Entity passenger : entity.getPassengers()) {
+                    passengers.add(passenger.getUUID().toString());
+                }
+                result.add("passengers", passengers);
+                if (entity instanceof LivingEntity living) {
+                    result.addProperty("health", living.getHealth());
+                    result.addProperty("maxHealth", living.getMaxHealth());
+                    result.add("effects", SimulatedPlayerManager.effectsJson(living));
+                }
+                String snbt = entity.saveWithoutId(new CompoundTag()).toString();
+                boolean truncated = snbt.length() > maxLength;
                 result.addProperty("nbt", truncated ? snbt.substring(0, maxLength) : snbt);
                 result.addProperty("nbtLength", snbt.length());
                 result.addProperty("truncated", truncated);

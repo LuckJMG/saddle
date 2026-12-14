@@ -17,11 +17,11 @@ config:
 ---
 flowchart LR
   accTitle: Saddle workflow overview
-  accDescr: A coding agent sends commands through the Saddle CLI to a local Minecraft server with simulated players, world tools, and custom extensions, or to an optional Minecraft client for visual and screen tests.
+  accDescr: A coding agent sends commands through the Saddle CLI to a local Minecraft server with simulated players, world tools, and custom extensions, or to a Minecraft client through the Saddle client bridge for visual and screen tests.
 
   agent["Coding Agent"] --> cli["Saddle CLI"]
   cli -- "Local connection" --> server["Local Minecraft Server"]
-  cli -. "Optional" .-> client["Local Minecraft Client"]
+  cli -- "Local connection" --> client["Local Minecraft Client"]
 
   subgraph server_cap ["Server testing"]
     server --> players["Simulated Players"]
@@ -35,11 +35,11 @@ flowchart LR
 
   classDef focus fill:#dae8fc,stroke:#6c8ebf,color:#000
   classDef context fill:#f5f5f5,stroke:#666666,color:#000
-  class cli,server,players,logs focus
-  class agent,ext,client,visual context
+  class cli,server,players,logs,client,visual focus
+  class agent,ext context
 ```
 
-Saddle helps you test both server logic and client behavior without changing how Minecraft works. Most tests run fast inside the server process through simulated players that mods treat as real players, and you can also connect a real Minecraft client when a test requires screens, keybinds, resource reloads, or screenshots. For large modpacks, Saddle includes a subset command that builds a minimal test `mods/` folder with only the mods and dependencies needed for the current test.
+Saddle helps you test both server logic and client behavior without changing how Minecraft works. Most tests run fast inside the server process through simulated players that mods treat as real players. When a test needs screens, keybinds, resource reloads, or screenshots, the same Saddle jar also drives a real Minecraft client through its client bridge, with the same CLI. For large modpacks, Saddle includes a subset command that builds a minimal test `mods/` folder with only the mods and dependencies needed for the current test.
 
 If your mod introduces custom mechanics, you can expose your own tools through a Saddle extension without modifying Saddle or third-party mods. Saddle is built strictly for local development and testing, so it stays disabled by default, accepts connections only from the local machine, and requires a per-session authentication token. It focuses on in-game testing and leaves building, launching, and downloading mods to Gradle, your launcher, or your modpack manager.
 
@@ -53,7 +53,7 @@ Before you use Saddle, make sure that you have these tools installed:
 
 * Go 1.22 or newer to build the Saddle command-line interface (CLI).
 * Java 21 for Minecraft 1.21.1 mods (NeoForge or Fabric) or Java 17 for Minecraft 1.20.1 mods (Fabric or Forge). If the matching JDK is not installed locally, the Gradle wrapper downloads it automatically.
-* A local Minecraft server, and optionally a client, running NeoForge 1.21.1, Fabric 1.21.1, Fabric 1.20.1, or Forge 1.20.1.
+* A local Minecraft server, a client, or both, running NeoForge 1.21.1, Fabric 1.21.1, Fabric 1.20.1, or Forge 1.20.1.
 
 ## Instructions for using Saddle
 
@@ -87,7 +87,7 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
 
 2. If your server session file is not in `.saddle/session.json` or `run/.saddle/session.json`, pass `--session` or set `SADDLE_SESSION`.
 
-3. If you also run a test client, pass `--client` before the subcommand to target the client session.
+3. To test the client, start a Minecraft client with the same jar and the same enable flag, and pass `--client` before the subcommand to target the client session.
 
 ### Run Saddle
 
@@ -149,11 +149,12 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
 | `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. The `blockEntity` and `nbt` fields are absent if the block has no block entity. |
+| `world.entity` | Returns the state of one loaded entity by UUID: position, vehicle, passengers, health, effects, and the NBT as SNBT, cut to `maxLength` characters. |
 | `container.state` | Returns the slots of the open container. |
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |
 
-The optional client bridge adds the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads.
+The client bridge is part of the same Saddle jar. When you enable Saddle in a Minecraft client, it registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads. Use `--client` to call them.
 
 ### Troubleshoot Saddle
 

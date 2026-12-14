@@ -30,6 +30,7 @@ var expectedStandardTools = []string{
 	"world.nearby",
 	"world.entity_count",
 	"world.block_entity",
+	"world.entity",
 	"player.select_slot",
 	"player.drop_item",
 	"player.attack_entity",
@@ -384,6 +385,25 @@ func TestAdapterContract(t *testing.T) {
 	if airBlock["blockEntity"] != nil {
 		t.Fatalf("expected no block entity above the chest, got %v", airBlock)
 	}
+
+	// world.entity: state and NBT of one entity, with the vehicle of a riding player.
+	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run summon minecraft:pig ~ ~ ~ {NoAI:1b,Tags:[\"saddle_contract\"]}"}`, botB))
+	t.Cleanup(func() {
+		runCLI("call", "server.command", "--args", `{"command":"kill @e[tag=saddle_contract]"}`)
+	})
+	callOK("server.command", fmt.Sprintf(`{"command":"ride %s mount @e[tag=saddle_contract,limit=1]"}`, botB))
+	riding := callOK("world.entity", fmt.Sprintf(`{"uuid":"%s"}`, uuidB))
+	if riding["type"] != "minecraft:player" || riding["health"] == nil || riding["effects"] == nil || riding["vehicle"] == nil || riding["truncated"] != false {
+		t.Fatalf("unexpected world.entity result for a riding player: %v", riding)
+	}
+	pig := callOK("world.entity", fmt.Sprintf(`{"uuid":"%s","maxLength":1}`, riding["vehicle"]))
+	passengers, _ := pig["passengers"].([]any)
+	if pig["type"] != "minecraft:pig" || len(passengers) != 1 || passengers[0] != uuidB || pig["truncated"] != true {
+		t.Fatalf("unexpected world.entity result for the pig: %v", pig)
+	}
+	callOK("server.command", fmt.Sprintf(`{"command":"ride %s dismount"}`, botB))
+	callOK("server.command", `{"command":"kill @e[tag=saddle_contract]"}`)
+	callExpectErr("world.entity", `{"uuid":"00000000-0000-0000-0000-000000000000"}`, "entity_not_found")
 
 	// player.mine with player.wait_action and player.cancel_action: survival mining takes real ticks.
 	callExpectErr("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB), "invalid_args")
