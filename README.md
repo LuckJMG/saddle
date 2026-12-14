@@ -68,10 +68,10 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
 3. Build the NeoForge 1.21.1 mod jar.
 
     ```sh
-    cd ../mod && ./gradlew :neoforge-1.21.1:build
+    cd ../mod && ./gradlew :neoforge:1.21.1:build
     ```
 
-4. Copy the built jar from `mod/neoforge-1.21.1/build/libs/` into the `mods/` directory of your test server or client.
+4. Copy the built jar from `mod/neoforge/1.21.1/build/libs/` into the `mods/` directory of your test server or client.
 
 ### Configure Saddle
 
@@ -124,7 +124,7 @@ Keep changes small, follow Conventional Commits, and run the Go and Gradle test 
 
 ```sh
 cd cli && go test ./...
-cd ../mod && ./gradlew :core:test :neoforge-1.21.1:build
+cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build
 ```
 
 ## Additional documentation

@@ -6,7 +6,7 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 
 - `cli`: Go CLI (`dev.saddle/cli`, standard library only) with `status`, `tools`, `call`, `wait <ready|stopped>`, and `subset` (transitive mod-jar subset builder) commands, `--client` target flag, `session.json`/`client-session.json` discovery, loopback validation, uniform JSON output, and structured exit codes.
 - `mod/core`: pure-Java core module (Java 17 bytecode baseline) with `SaddleTool`, `SaddleExtension`, `ExtensionContext`, `ExtensionLoadReport`, `ToolRegistry` allowlist, opt-in `BridgeActivation` guard, `SessionFile`, loopback HTTP+JSON `BridgeServer`, `StandardTools`, `ToolArgs`, `MessageBuffer`, WARN+ log capture (`LogBuffer`, `LogCapture`, `LogsTool`), and non-blocking tick waiting (`TickWaiter`, `WaitTicksTool`).
-- `mod/neoforge-1.21.1`: NeoForge 21.1.84 / Minecraft 1.21.1 adapter with server bridge (`SaddleNeoForgeMod`, `ServerThreadRunner`, `SimulatedPlayerLookup`, `ServerStatusTool`, `ServerCommandTool`, `server.logs`, `server.wait_ticks`, `SimulatedPlayerConnection`, `SimulatedPlayerManager`, `PlayerTools`, `WorldActionTools`, `InventoryCombatTools`, `ContainerTools`) and optional client bridge (`SaddleNeoForgeClientMod` on `Dist.CLIENT`, `ClientThreadRunner`, `ClientTools`: `client.status`, `client.connect`, `client.disconnect`, `client.screenshot`, `client.keybinds`, `client.key`, `client.look`, `client.screen_state`, `client.screen_action`, `client.reload_resources`, `client.quit`, `client.logs`, `client.wait_ticks`).
+- `mod/neoforge/1.21.1`: NeoForge 21.1.84 / Minecraft 1.21.1 adapter with server bridge (`SaddleNeoForgeMod`, `ServerThreadRunner`, `SimulatedPlayerLookup`, `ServerStatusTool`, `ServerCommandTool`, `server.logs`, `server.wait_ticks`, `SimulatedPlayerConnection`, `SimulatedPlayerManager`, `PlayerTools`, `WorldActionTools`, `InventoryCombatTools`, `ContainerTools`) and optional client bridge (`SaddleNeoForgeClientMod` on `Dist.CLIENT`, `ClientThreadRunner`, `ClientTools`: `client.status`, `client.connect`, `client.disconnect`, `client.screenshot`, `client.keybinds`, `client.key`, `client.look`, `client.screen_state`, `client.screen_action`, `client.reload_resources`, `client.quit`, `client.logs`, `client.wait_ticks`).
 - `docs/extensions.md`: step-by-step guide for writing and registering third-party `SaddleExtension` jars.
 
 ## Build and test commands
@@ -15,7 +15,7 @@ Saddle is an agent-first harness and toolset for Minecraft mod development. The 
 - Run live adapter contract tests: `cd cli && SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json go test -v -count=1 -run TestAdapterContract ./internal/saddle`
 - Build `cli` binary: `cd cli && go build ./cmd/saddle`
 - Run `mod/core` tests: `cd mod && ./gradlew :core:test`
-- Build `mod/neoforge-1.21.1`: `cd mod && ./gradlew :neoforge-1.21.1:build`
+- Build `mod/neoforge/1.21.1`: `cd mod && ./gradlew :neoforge:1.21.1:build`
 
 ## Working rules
 

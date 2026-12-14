@@ -4,4 +4,4 @@ plugins {
 
 rootProject.name = "saddle-mod"
 
-include("core", "neoforge-1.21.1")
+include("core", "neoforge:1.21.1")
