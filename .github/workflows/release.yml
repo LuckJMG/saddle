@@ -76,13 +76,13 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           VERSION="${TAG_NAME#v}"
-          PAGES_DIR="${RUNNER_TEMP}/gh-pages"
+          PAGES_DIR="${RUNNER_TEMP}/pages"
           rm -rf "${PAGES_DIR}"
-          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
-            git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${PAGES_DIR}"
+          if git ls-remote --exit-code --heads origin pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${PAGES_DIR}"
           else
             mkdir -p "${PAGES_DIR}"
-            git -C "${PAGES_DIR}" init -b gh-pages
+            git -C "${PAGES_DIR}" init -b pages
             git -C "${PAGES_DIR}" remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           fi
 
@@ -106,5 +106,5 @@ jobs:
           git -C "${PAGES_DIR}" add -A
           if ! git -C "${PAGES_DIR}" diff --cached --quiet; then
             git -C "${PAGES_DIR}" commit -m "chore(maven): publish Saddle ${TAG_NAME}"
-            git -C "${PAGES_DIR}" push origin gh-pages
+            git -C "${PAGES_DIR}" push origin pages
           fi

@@ -20,7 +20,7 @@ Agent-first local test harness for Minecraft mods: a Go CLI talks over loopback 
 
 ## External context
 
-- Releases (`v*` tags) publish GitHub Releases (4 adapter jars, `saddle-core`, 5 Go CLI binaries, `SHA256SUMS.txt`) and a static Maven repository on the `gh-pages` branch (`https://luckjmg.github.io/saddle/maven`).
+- Releases (`v*` tags) publish GitHub Releases (4 adapter jars, `saddle-core`, 5 Go CLI binaries, `SHA256SUMS.txt`) and a static Maven repository on the `pages` branch (`https://luckjmg.github.io/saddle/maven`).
 - Modrinth is intentionally excluded due to its policy on AI-assisted projects.
 
 ## Non-default commands
