@@ -6,7 +6,7 @@ A Saddle extension adds custom tools to the Saddle bridge without modifying Sadd
 
 - Java 21 (for Minecraft 1.21.1) or Java 17 (for Minecraft 1.20.1)
 - A NeoForge, Fabric, or Forge mod or addon project
-- Access to `saddle-core` (and the matching Saddle adapter jar when the tool accesses Minecraft server state or simulated players)
+- Access to `saddle-core` (and the matching Saddle adapter jar when the tool accesses Minecraft server state or simulated players), available from `https://luckjmg.github.io/saddle/maven` as `dev.saddle:saddle-core:<version>` and `dev.saddle:saddle-<loader>-<mcVersion>:<version>`
 
 ## Create an extension class
 

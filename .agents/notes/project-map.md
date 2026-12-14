@@ -34,4 +34,5 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 
 ## Unknowns
 - Dedicated server shutdown hang (known Minecraft 1.21.1 vanilla bug in `ChunkMap.java` lines 387, 490, 505–511): rapid despawn + respawn in the same area followed by immediate `stop` triggers a 100% CPU livelock when a stale `scheduleUnload` callback re-queues itself before checking `pendingUnloads`. User decided NOT to patch vanilla Minecraft (Option B): Saddle must only observe and interact with the game, never alter vanilla behavior. Workaround: allow a few seconds of normal ticks to drain `unloadQueue` before calling `stop`.
-- Maven publishing per `<loader>-<mcVersion>` artifact (for example a static Maven repository on GitHub Pages; Modrinth is excluded because of its policy on AI-assisted projects).
+- Maven publishing per `<loader>-<mcVersion>` artifact is configured via GitHub Pages (`gh-pages`, `https://luckjmg.github.io/saddle/maven`); Modrinth is excluded because of its policy on AI-assisted projects.
+- Planned work: compatibility for additional popular Minecraft version + mod loader combinations, a legacy Saddle edition for older Minecraft versions, and pre-built extensions for popular mods.

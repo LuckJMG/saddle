@@ -87,6 +87,23 @@ Start with Saddle by building the CLI and the NeoForge mod, enabling Saddle on y
 
 4. Copy the built jar from `mod/<loader>/<version>/build/libs/` into the `mods/` directory of your test server or client.
 
+Alternatively, add the Saddle Maven repository on GitHub Pages in Gradle to consume `saddle-core` (for extensions) or any adapter jar without building from source:
+
+```kotlin
+repositories {
+    maven("https://luckjmg.github.io/saddle/maven")
+}
+
+dependencies {
+    compileOnly("dev.saddle:saddle-core:1.0.0")
+    // Adapter artifacts:
+    // dev.saddle:saddle-neoforge-1.21.1:1.0.0
+    // dev.saddle:saddle-fabric-1.21.1:1.0.0
+    // dev.saddle:saddle-fabric-1.20.1:1.0.0
+    // dev.saddle:saddle-forge-1.20.1:1.0.0
+}
+```
+
 ### Configure Saddle
 
 1. Set `-Dsaddle.enabled=true` or `SADDLE_ENABLED=true` before you start your local test server or client. If neither flag is `true`, Saddle stays disabled.
@@ -181,6 +198,12 @@ Keep changes small, follow Conventional Commits, and follow the tool design prin
 cd cli && go test ./...
 cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.21.1:build :fabric:1.20.1:build :forge:1.20.1:build
 ```
+
+## Planned work
+
+- Support additional popular Minecraft version and mod loader combinations.
+- Add a legacy Saddle edition for older Minecraft versions.
+- Publish pre-built extensions for popular mods.
 
 ## Additional documentation
 
