@@ -15,6 +15,7 @@ java {
 
 sourceSets.main {
     java.srcDir(rootProject.file("common/1.21.1/src/main/java"))
+    resources.srcDir(rootProject.file("common/resources"))
 }
 
 loom {
