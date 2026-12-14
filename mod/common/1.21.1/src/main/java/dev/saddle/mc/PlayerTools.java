@@ -29,6 +29,9 @@ final class PlayerTools {
     }
 
     private static final class SpawnTool implements SaddleTool {
+        private static final int MIN_VIEW_DISTANCE = 2;
+        private static final int MAX_VIEW_DISTANCE = 32;
+
         private final ServerThreadRunner runner;
         private final SimulatedPlayerManager manager;
 
@@ -44,7 +47,7 @@ final class PlayerTools {
 
         @Override
         public String description() {
-            return "Spawns a simulated ServerPlayer in PlayerList (args: name, optional dimension, x, y, z, gameMode)";
+            return "Spawns a simulated ServerPlayer in PlayerList (args: name, optional dimension, x, y, z, gameMode, viewDistance 2..32, default: server view distance)";
         }
 
         @Override
@@ -55,7 +58,8 @@ final class PlayerTools {
             Double y = ToolArgs.optionalDouble(args, "y");
             Double z = ToolArgs.optionalDouble(args, "z");
             String gameMode = ToolArgs.optionalString(args, "gameMode");
-            return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode));
+            Integer viewDistance = ToolArgs.parseOptionalBoundedInt(args, "viewDistance", MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE);
+            return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode, viewDistance));
         }
     }
 

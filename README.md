@@ -126,7 +126,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `server.command` | Runs a command as the server at permission level 4. |
 | `server.logs` | Returns captured WARN and ERROR log entries after a cursor. |
 | `server.wait_ticks` | Waits for a number of server ticks. |
-| `player.spawn` | Spawns a simulated player. |
+| `player.spawn` | Spawns a simulated player. On Minecraft 1.21.1, the optional `viewDistance` (2 to 32 chunks, default: the server view distance) sets the entity tracking range. |
 | `player.list` | Lists the simulated players. |
 | `player.state` | Returns the position, health, food, and inventory of a simulated player. |
 | `player.messages` | Returns the chat and action bar messages that a simulated player received. |

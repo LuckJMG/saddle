@@ -79,7 +79,8 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         Double x,
         Double y,
         Double z,
-        String gameModeName
+        String gameModeName,
+        Integer viewDistance
     ) throws ToolException {
         Objects.requireNonNull(server, "server");
         ToolArgs.validatePlayerName(name);
@@ -97,7 +98,17 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
 
         UUID uuid = UUIDUtil.createOfflinePlayerUUID(name);
         GameProfile profile = new GameProfile(uuid, name);
-        ClientInformation clientInfo = ClientInformation.createDefault();
+        ClientInformation defaults = ClientInformation.createDefault();
+        ClientInformation clientInfo = new ClientInformation(
+            defaults.language(),
+            viewDistance != null ? viewDistance : server.getPlayerList().getViewDistance(),
+            defaults.chatVisibility(),
+            defaults.chatColors(),
+            defaults.modelCustomisation(),
+            defaults.mainHand(),
+            defaults.textFilteringEnabled(),
+            defaults.allowsListing()
+        );
         ServerPlayer player = new ServerPlayer(server, targetLevel, profile, clientInfo);
         SimulatedPlayerConnection connection = playerPlacer.place(server, player, profile, clientInfo);
 
@@ -111,7 +122,9 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
         player.setGameMode(gameType);
 
         players.put(key, new Entry(name, player, connection));
-        return toSummaryJson(player);
+        JsonObject result = toSummaryJson(player);
+        result.addProperty("viewDistance", player.requestedViewDistance());
+        return result;
     }
 
     JsonArray list() {

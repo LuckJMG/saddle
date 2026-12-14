@@ -44,7 +44,7 @@ final class PlayerTools {
 
         @Override
         public String description() {
-            return "Spawns a simulated ServerPlayer in PlayerList (args: name, optional dimension, x, y, z, gameMode)";
+            return "Spawns a simulated ServerPlayer in PlayerList (args: name, optional dimension, x, y, z, gameMode; viewDistance is not supported on 1.20.1)";
         }
 
         @Override
@@ -55,6 +55,12 @@ final class PlayerTools {
             Double y = ToolArgs.optionalDouble(args, "y");
             Double z = ToolArgs.optionalDouble(args, "z");
             String gameMode = ToolArgs.optionalString(args, "gameMode");
+            if (args.has("viewDistance")) {
+                throw new ToolException(
+                    StandardTools.ERR_INVALID_ARGS,
+                    "Argument 'viewDistance' is not supported on Minecraft 1.20.1, which has no per-player view distance"
+                );
+            }
             return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode));
         }
     }

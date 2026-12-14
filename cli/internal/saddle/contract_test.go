@@ -171,6 +171,24 @@ func TestAdapterContract(t *testing.T) {
 	}
 	callExpectErr("player.spawn", fmt.Sprintf(`{"name":"%s"}`, botA), "player_already_exists")
 
+	// player.spawn viewDistance: per-player view distance exists only on Minecraft 1.21.1.
+	mcVersion, _ := srvStatus["minecraftVersion"].(string)
+	supportsViewDistance := !strings.HasPrefix(mcVersion, "1.20")
+	if _, exists := spawnA["viewDistance"]; supportsViewDistance && !exists {
+		t.Fatalf("player.spawn missing viewDistance: %v", spawnA)
+	}
+	const botView = "ContractView"
+	if supportsViewDistance {
+		spawnView := callOK("player.spawn", fmt.Sprintf(`{"name":"%s","viewDistance":10}`, botView))
+		if int(spawnView["viewDistance"].(float64)) != 10 {
+			t.Fatalf("expected viewDistance=10, got %v", spawnView)
+		}
+		callOK("player.despawn", fmt.Sprintf(`{"name":"%s"}`, botView))
+	} else {
+		callExpectErr("player.spawn", fmt.Sprintf(`{"name":"%s","viewDistance":10}`, botView), "invalid_args")
+	}
+	callExpectErr("player.spawn", fmt.Sprintf(`{"name":"%s","viewDistance":1}`, botView), "invalid_args")
+
 	spawnB := callOK("player.spawn", fmt.Sprintf(`{"name":"%s","gameMode":"survival"}`, botB))
 	uuidB, _ := spawnB["uuid"].(string)
 	if uuidB == "" || spawnB["gameMode"] != "survival" {
