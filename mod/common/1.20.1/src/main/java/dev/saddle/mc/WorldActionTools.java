@@ -237,67 +237,87 @@ final class WorldActionTools {
             result.addProperty("radius", radius);
 
             if (includeEntities) {
-                AABB box = new AABB(
-                    centerX - radius,
-                    centerY - radius,
-                    centerZ - radius,
-                    centerX + radius,
-                    centerY + radius,
-                    centerZ + radius
-                );
-                List<Entity> entities = level.getEntities((Entity) null, box, entity -> true);
-                JsonArray entityArray = new JsonArray();
-                for (Entity entity : entities) {
-                    JsonObject entityJson = new JsonObject();
-                    entityJson.addProperty("id", entity.getId());
-                    entityJson.addProperty("uuid", entity.getUUID().toString());
-                    entityJson.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
-                    entityJson.addProperty("name", entity.getName().getString());
-                    entityJson.addProperty("x", entity.getX());
-                    entityJson.addProperty("y", entity.getY());
-                    entityJson.addProperty("z", entity.getZ());
-                    entityJson.addProperty("distance", Math.sqrt(entity.distanceToSqr(centerX, centerY, centerZ)));
-                    entityArray.add(entityJson);
-                }
-                result.add("entities", entityArray);
+                result.add("entities", collectNearbyEntities(level, centerX, centerY, centerZ, radius));
             }
-
             if (includeBlocks) {
-                int baseX = (int) Math.floor(centerX);
-                int baseY = (int) Math.floor(centerY);
-                int baseZ = (int) Math.floor(centerZ);
-                BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-                JsonArray blockArray = new JsonArray();
-                boolean truncated = false;
-
-                outer:
-                for (int dy = -radius; dy <= radius; dy++) {
-                    for (int dx = -radius; dx <= radius; dx++) {
-                        for (int dz = -radius; dz <= radius; dz++) {
-                            cursor.set(baseX + dx, baseY + dy, baseZ + dz);
-                            BlockState state = level.getBlockState(cursor);
-                            if (state.isAir()) {
-                                continue;
-                            }
-                            if (blockArray.size() >= maxBlocks) {
-                                truncated = true;
-                                break outer;
-                            }
-                            JsonObject blockJson = new JsonObject();
-                            blockJson.addProperty("x", cursor.getX());
-                            blockJson.addProperty("y", cursor.getY());
-                            blockJson.addProperty("z", cursor.getZ());
-                            blockJson.addProperty("block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
-                            blockArray.add(blockJson);
-                        }
-                    }
-                }
-                result.add("blocks", blockArray);
-                result.addProperty("blocksTruncated", truncated);
+                collectNearbyBlocks(level, centerX, centerY, centerZ, radius, maxBlocks, result);
             }
 
             return result;
         });
+    }
+
+    private static JsonArray collectNearbyEntities(
+        ServerLevel level,
+        double centerX,
+        double centerY,
+        double centerZ,
+        int radius
+    ) {
+        AABB box = new AABB(
+            centerX - radius,
+            centerY - radius,
+            centerZ - radius,
+            centerX + radius,
+            centerY + radius,
+            centerZ + radius
+        );
+        List<Entity> entities = level.getEntities((Entity) null, box, entity -> true);
+        JsonArray entityArray = new JsonArray();
+        for (Entity entity : entities) {
+            JsonObject entityJson = new JsonObject();
+            entityJson.addProperty("id", entity.getId());
+            entityJson.addProperty("uuid", entity.getUUID().toString());
+            entityJson.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+            entityJson.addProperty("name", entity.getName().getString());
+            entityJson.addProperty("x", entity.getX());
+            entityJson.addProperty("y", entity.getY());
+            entityJson.addProperty("z", entity.getZ());
+            entityJson.addProperty("distance", Math.sqrt(entity.distanceToSqr(centerX, centerY, centerZ)));
+            entityArray.add(entityJson);
+        }
+        return entityArray;
+    }
+
+    private static void collectNearbyBlocks(
+        ServerLevel level,
+        double centerX,
+        double centerY,
+        double centerZ,
+        int radius,
+        int maxBlocks,
+        JsonObject result
+    ) {
+        int baseX = (int) Math.floor(centerX);
+        int baseY = (int) Math.floor(centerY);
+        int baseZ = (int) Math.floor(centerZ);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        JsonArray blockArray = new JsonArray();
+
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    cursor.set(baseX + dx, baseY + dy, baseZ + dz);
+                    BlockState state = level.getBlockState(cursor);
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    if (blockArray.size() >= maxBlocks) {
+                        result.add("blocks", blockArray);
+                        result.addProperty("blocksTruncated", true);
+                        return;
+                    }
+                    JsonObject blockJson = new JsonObject();
+                    blockJson.addProperty("x", cursor.getX());
+                    blockJson.addProperty("y", cursor.getY());
+                    blockJson.addProperty("z", cursor.getZ());
+                    blockJson.addProperty("block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+                    blockArray.add(blockJson);
+                }
+            }
+        }
+        result.add("blocks", blockArray);
+        result.addProperty("blocksTruncated", false);
     }
 
     private static JsonElement entityCount(ServerThreadRunner runner, JsonObject args) throws ToolException {
