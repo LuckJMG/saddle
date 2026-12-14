@@ -63,7 +63,7 @@ final class ContainerTools {
             result.addProperty("containerId", menu.containerId);
             result.addProperty("menuType", resolveMenuType(player, menu));
             result.addProperty("slotCount", menu.slots.size());
-            result.add("carried", SimulatedPlayerManager.itemJson(menu.getCarried()));
+            result.add("carried", SimulatedPlayerSerializer.itemJson(menu.getCarried()));
 
             JsonArray slotsJson = new JsonArray();
             for (int i = 0; i < menu.slots.size(); i++) {
@@ -72,7 +72,7 @@ final class ContainerTools {
                 if (!includeEmpty && stack.isEmpty()) {
                     continue;
                 }
-                JsonObject slotJson = SimulatedPlayerManager.itemJson(stack);
+                JsonObject slotJson = SimulatedPlayerSerializer.itemJson(stack);
                 slotJson.addProperty("slot", i);
                 slotsJson.add(slotJson);
             }
@@ -103,9 +103,9 @@ final class ContainerTools {
             result.addProperty("slot", slot);
             result.addProperty("button", button);
             result.addProperty("clickType", clickTypeName);
-            result.add("carried", SimulatedPlayerManager.itemJson(menu.getCarried()));
+            result.add("carried", SimulatedPlayerSerializer.itemJson(menu.getCarried()));
             if (slot >= 0 && slot < menu.slots.size()) {
-                result.add("slotItem", SimulatedPlayerManager.itemJson(menu.slots.get(slot).getItem()));
+                result.add("slotItem", SimulatedPlayerSerializer.itemJson(menu.slots.get(slot).getItem()));
             }
             return result;
         });

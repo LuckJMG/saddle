@@ -39,7 +39,17 @@ public final class MessageBuffer {
         entries.addLast(new Entry(seq, System.currentTimeMillis(), kind, text != null ? text : ""));
     }
 
-    public synchronized ReadResult read(long sinceSeq, int limit, boolean clear) {
+    public synchronized ReadResult read(long sinceSeq, int limit) {
+        return snapshot(sinceSeq, limit);
+    }
+
+    public synchronized ReadResult readAndClear(long sinceSeq, int limit) {
+        ReadResult result = snapshot(sinceSeq, limit);
+        entries.clear();
+        return result;
+    }
+
+    private ReadResult snapshot(long sinceSeq, int limit) {
         if (limit < 1) {
             throw new IllegalArgumentException("limit must be >= 1");
         }
@@ -52,10 +62,6 @@ public final class MessageBuffer {
         if (matched.size() > limit) {
             matched = new ArrayList<>(matched.subList(matched.size() - limit, matched.size()));
         }
-        long currentLastSeq = lastSeq;
-        if (clear) {
-            entries.clear();
-        }
-        return new ReadResult(matched, currentLastSeq);
+        return new ReadResult(matched, lastSeq);
     }
 }

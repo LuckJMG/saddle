@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -75,7 +76,7 @@ final class InventoryCombatTools {
             ServerPlayer player = manager.requirePlayer(name);
             Entity target = requireTargetEntity(player, targetUuid);
             if (!ignoreReach) {
-                SimulatedPlayerManager.requireEntityInReach(player, target);
+                requireEntityInReach(player, target);
             }
 
             player.attack(target);
@@ -105,7 +106,7 @@ final class InventoryCombatTools {
             ServerPlayer player = manager.requirePlayer(name);
             Entity target = requireTargetEntity(player, targetUuid);
             if (!ignoreReach) {
-                SimulatedPlayerManager.requireEntityInReach(player, target);
+                requireEntityInReach(player, target);
             }
             InteractionHand hand = "off".equals(handName) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 
@@ -136,5 +137,12 @@ final class InventoryCombatTools {
             );
         }
         return target;
+    }
+
+    /** Throws invalid_args unless the player can reach the entity, with the check of ServerGamePacketListenerImpl.handleInteract. */
+    private static void requireEntityInReach(ServerPlayer player, Entity target) throws ToolException {
+        if (target.getBoundingBox().distanceToSqr(player.getEyePosition()) >= ServerGamePacketListenerImpl.MAX_INTERACTION_DISTANCE) {
+            throw new ToolException(StandardTools.ERR_INVALID_ARGS, "Entity " + target.getUUID() + " is out of reach");
+        }
     }
 }

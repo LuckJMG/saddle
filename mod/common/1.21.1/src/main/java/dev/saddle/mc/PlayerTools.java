@@ -99,7 +99,10 @@ final class PlayerTools {
         Double z = ToolArgs.optionalDouble(args, "z");
         String gameMode = ToolArgs.optionalString(args, "gameMode");
         Integer viewDistance = ToolArgs.parseOptionalBoundedInt(args, "viewDistance", MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE);
-        return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode, viewDistance));
+        SimulatedPlayerManager.SpawnOptions options = new SimulatedPlayerManager.SpawnOptions(
+            dimension, x, y, z, gameMode, viewDistance
+        );
+        return runner.run(server -> manager.spawn(server, name, options));
     }
 
     private static JsonElement command(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)

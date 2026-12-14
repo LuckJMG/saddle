@@ -121,16 +121,25 @@ final class PlayerActionTools {
         String reason = destroyed
             ? null
             : (beforeState.isAir() ? "Block is air" : "Server refused to break the block");
-        JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
-        result.addProperty("name", player.getGameProfile().getName());
-        result.addProperty("action", "break_block");
-        result.addProperty("ticks", 0);
+        JsonObject result = actionResult(
+            player.getGameProfile().getName(),
+            "break_block",
+            0,
+            SimulatedPlayerManager.actionStatus(status, reason)
+        );
         result.addProperty("x", pos.getX());
         result.addProperty("y", pos.getY());
         result.addProperty("z", pos.getZ());
         result.addProperty("previousBlock", previousBlock);
         result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
         return result;
+    }
+
+    static JsonObject actionResult(String name, String action, int ticks, JsonObject fields) {
+        fields.addProperty("name", name);
+        fields.addProperty("action", action);
+        fields.addProperty("ticks", ticks);
+        return fields;
     }
 
     private static JsonElement waitAction(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)

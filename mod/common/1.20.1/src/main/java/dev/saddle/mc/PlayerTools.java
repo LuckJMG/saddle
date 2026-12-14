@@ -102,7 +102,10 @@ final class PlayerTools {
                 "Argument 'viewDistance' is not supported on Minecraft 1.20.1, which has no per-player view distance"
             );
         }
-        return runner.run(server -> manager.spawn(server, name, dimension, x, y, z, gameMode));
+        SimulatedPlayerManager.SpawnOptions options = new SimulatedPlayerManager.SpawnOptions(
+            dimension, x, y, z, gameMode
+        );
+        return runner.run(server -> manager.spawn(server, name, options));
     }
 
     private static JsonElement command(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
