@@ -376,6 +376,7 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             try {
                 outcome = run.action.tick(player);
             } catch (RuntimeException e) {
+                run.action.cancel(player);
                 outcome = actionStatus("failed", "Action error: " + e);
             }
         }

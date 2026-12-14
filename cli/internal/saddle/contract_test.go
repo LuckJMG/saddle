@@ -495,6 +495,18 @@ func TestAdapterContract(t *testing.T) {
 	if blocked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB)); blocked["status"] != "failed" || blocked["reason"] != "Player is stuck" {
 		t.Fatalf("expected player.walk to fail against the 4-block wall, got %v", blocked)
 	}
+	// A sneaking walk stops at the edge of the upper floor, after the step, and does not drop to the lower floor.
+	callOK("server.command", fmt.Sprintf(`{"command":"tp %s %f %d %f"}`, botB, float64(x0)+4.5, floorY+1, float64(z0)+0.5))
+	beforeSneak := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB))
+	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":%f,"y":%d,"z":%f,"sneaking":true}`, botB, float64(x0)+9.5, floorY-3, float64(z0)+0.5))
+	sneaked := callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if sneaked["status"] != "failed" || sneaked["reason"] != "Player is stuck" || int(math.Floor(sneaked["y"].(float64))) != floorY+1 {
+		t.Fatalf("expected the sneaking walk to stop at the edge, got %v", sneaked)
+	}
+	afterSneak := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botB))
+	if afterSneak["sneaking"] != false || afterSneak["health"].(float64) < beforeSneak["health"].(float64) {
+		t.Fatalf("expected a not sneaking player without damage after the sneaking walk, got %v", afterSneak)
+	}
 
 	// 9. Inventory and entity tools (use server.command /give to test real item drop).
 	giveRes := callOK("server.command", fmt.Sprintf(`{"command":"/give %s minecraft:stone 2"}`, botA))

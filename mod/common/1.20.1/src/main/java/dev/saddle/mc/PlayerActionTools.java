@@ -65,7 +65,7 @@ final class PlayerActionTools {
 
         @Override
         public String description() {
-            return "Starts to walk a simulated player in a straight line to a target with gravity, collision, and 1-block jumps; wait with player.wait_action (args: name, x, y, z, optional sprint, maxTicks 1..6000)";
+            return "Starts to walk a simulated player in a straight line to a target with gravity, collision, and 1-block jumps; a sneaking player walks slower and does not fall off edges; wait with player.wait_action (args: name, x, y, z, optional sprint, sneaking, maxTicks 1..6000)";
         }
 
         @Override
@@ -73,8 +73,9 @@ final class PlayerActionTools {
             String name = ToolArgs.requireString(args, "name");
             Vec3 target = new Vec3(ToolArgs.requireDouble(args, "x"), ToolArgs.requireDouble(args, "y"), ToolArgs.requireDouble(args, "z"));
             boolean sprint = ToolArgs.optionalBoolean(args, "sprint", false);
+            boolean sneaking = ToolArgs.optionalBoolean(args, "sneaking", false);
             int maxTicks = ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
-            return runner.run(server -> manager.startAction(name, new WalkAction(target, sprint, maxTicks)));
+            return runner.run(server -> manager.startAction(name, new WalkAction(target, sprint, sneaking, maxTicks)));
         }
     }
 
@@ -180,18 +181,23 @@ final class PlayerActionTools {
         private static final double ARRIVAL_HEIGHT = 1.0;
         private static final int STUCK_TICKS = 40;
         private static final double MIN_PROGRESS = 0.05;
+        // The sneaking input factor of LocalPlayer.aiStep in Minecraft 1.20.1, without Swift Sneak.
+        private static final float SNEAKING_SPEED = 0.3F;
 
         private final Vec3 target;
         private final boolean sprint;
+        private final boolean sneaking;
         private final int maxTicks;
         private int ticks;
+        private Boolean previousShiftKeyDown;
         private Vec3 motion;
         private double bestDistance = Double.MAX_VALUE;
         private int ticksWithoutProgress;
 
-        private WalkAction(Vec3 target, boolean sprint, int maxTicks) {
+        private WalkAction(Vec3 target, boolean sprint, boolean sneaking, int maxTicks) {
             this.target = target;
             this.sprint = sprint;
+            this.sneaking = sneaking;
             this.maxTicks = maxTicks;
         }
 
@@ -204,6 +210,12 @@ final class PlayerActionTools {
         public JsonObject tick(ServerPlayer player) {
             if (player.isPassenger()) {
                 return result("failed", "Player rides an entity", player);
+            }
+            if (previousShiftKeyDown == null) {
+                previousShiftKeyDown = player.isShiftKeyDown();
+                if (sneaking) {
+                    player.setShiftKeyDown(true);
+                }
             }
             if (motion != null) {
                 player.setDeltaMovement(motion);
@@ -224,12 +236,13 @@ final class PlayerActionTools {
                 float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
                 player.setYRot(yaw);
                 player.setYHeadRot(yaw);
-                forward = 1.0F;
+                // The client scales its own input by the sneaking speed, and the server does not.
+                forward = sneaking ? SNEAKING_SPEED : 1.0F;
                 if (player.horizontalCollision && player.onGround()) {
                     player.jumpFromGround();
                 }
             }
-            player.setSprinting(sprint && !arrived);
+            player.setSprinting(sprint && !sneaking && !arrived);
             Vec3 start = player.position();
             player.travel(new Vec3(0.0, 0.0, forward));
             motion = player.getDeltaMovement();
@@ -250,7 +263,7 @@ final class PlayerActionTools {
         }
 
         private JsonObject result(String status, String reason, ServerPlayer player) {
-            player.setSprinting(false);
+            stop(player);
             JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
             result.addProperty("x", player.getX());
             result.addProperty("y", player.getY());
@@ -261,7 +274,14 @@ final class PlayerActionTools {
 
         @Override
         public void cancel(ServerPlayer player) {
+            stop(player);
+        }
+
+        private void stop(ServerPlayer player) {
             player.setSprinting(false);
+            if (previousShiftKeyDown != null) {
+                player.setShiftKeyDown(previousShiftKeyDown);
+            }
         }
     }
 

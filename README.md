@@ -134,7 +134,7 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.despawn` | Disconnects a simulated player. |
 | `player.respawn` | Respawns a dead simulated player at its spawn point. |
 | `player.command` | Runs a command with a simulated player as the source and the permission level of that player. Use `server.command` with `op` to change the level. |
-| `player.walk` | Starts to walk a simulated player in a straight line to a target with vanilla gravity, collision, fall damage, and 1-block jumps. The action fails if the player rides an entity, gets stuck, or does not arrive within `maxTicks`. |
+| `player.walk` | Starts to walk a simulated player in a straight line to a target with vanilla gravity, collision, fall damage, and 1-block jumps. If `sneaking` is true, the player walks slower and does not fall off edges. The action fails if the player rides an entity, gets stuck, or does not arrive within `maxTicks`. |
 | `player.interact_block` | Uses the held item on a block face. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |
 | `player.select_slot` | Selects a hotbar slot. |
