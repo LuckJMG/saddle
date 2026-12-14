@@ -64,6 +64,9 @@ public final class LogBuffer {
 
     /** Returns up to {@code limit} entries after {@code sinceSeq} whose logger starts with {@code loggerPrefix}. */
     public synchronized ReadResult read(long sinceSeq, int limit, String loggerPrefix) {
+        if (sinceSeq < 0) {
+            throw new IllegalArgumentException("sinceSeq must be >= 0");
+        }
         if (limit < 1) {
             throw new IllegalArgumentException("limit must be >= 1");
         }

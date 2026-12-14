@@ -4,9 +4,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Objects;
@@ -33,36 +35,52 @@ public final class SessionFile implements AutoCloseable {
         Objects.requireNonNull(token, "token");
 
         Path parent = path.toAbsolutePath().getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
+        if (parent == null) {
+            throw new IOException("Session file path has no parent directory: " + path);
         }
+        Files.createDirectories(parent);
 
-        // Create with 0600 before writing so no other local user can read the token.
-        Files.deleteIfExists(path);
+        // Create a 0600 temp file before writing so no other local user can read the token or see a partial file.
+        Path temp;
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            Files.createFile(
-                path,
+            temp = Files.createTempFile(
+                parent,
+                ".session-",
+                ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
             );
         } else {
-            Files.createFile(path);
+            temp = Files.createTempFile(parent, ".session-", ".tmp");
         }
 
         JsonObject payload = new JsonObject();
         payload.addProperty("host", host);
         payload.addProperty("port", port);
         payload.addProperty("token", token);
-        Files.writeString(
-            path,
-            GSON.toJson(payload) + "\n",
-            StandardCharsets.UTF_8,
-            StandardOpenOption.TRUNCATE_EXISTING
-        );
+        boolean moved = false;
+        try {
+            Files.writeString(
+                temp,
+                GSON.toJson(payload) + "\n",
+                StandardCharsets.UTF_8,
+                StandardOpenOption.TRUNCATE_EXISTING
+            );
+            try {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+            moved = true;
+        } finally {
+            if (!moved) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                    // Preserve the original failure.
+                }
+            }
+        }
         return new SessionFile(path);
-    }
-
-    public Path path() {
-        return path;
     }
 
     @Override

@@ -174,6 +174,32 @@ final class BridgeServerTest {
         assertFalse(Files.exists(sessionPath));
     }
 
+    @Test
+    void rejectsOversizedCallBodyWith413() throws Exception {
+        Path sessionPath = tempDir.resolve(".saddle/session.json");
+        HttpClient client = HttpClient.newHttpClient();
+        String oversizedBody = "a".repeat(1024 * 1024 + 1);
+
+        try (BridgeServer server = BridgeServer.start(new ToolRegistry(), 0, sessionPath)) {
+            HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/call"))
+                    .header("Authorization", "Bearer " + server.token())
+                    .POST(HttpRequest.BodyPublishers.ofString(oversizedBody))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString()
+            );
+            assertEquals(413, response.statusCode());
+            assertEquals(
+                "payload_too_large",
+                JsonParser.parseString(response.body())
+                    .getAsJsonObject()
+                    .getAsJsonObject("error")
+                    .get("code")
+                    .getAsString()
+            );
+        }
+    }
+
     private static int sendRawHostHeader(int port, String hostHeader, String token) throws Exception {
         try (Socket socket = new Socket("127.0.0.1", port)) {
             String raw = "GET /health HTTP/1.1\r\n"

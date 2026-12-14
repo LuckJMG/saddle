@@ -135,6 +135,10 @@ public final class BridgeServer implements AutoCloseable {
 
             String method = exchange.getRequestMethod();
             String path = exchange.getRequestURI().getPath();
+            if (path == null) {
+                sendError(exchange, 404, "not_found", "Unknown endpoint");
+                return;
+            }
             switch (path) {
                 case "/health" -> handleHealth(exchange, method);
                 case "/tools" -> handleTools(exchange, method);
@@ -142,7 +146,9 @@ public final class BridgeServer implements AutoCloseable {
                 default -> sendError(exchange, 404, "not_found", "Unknown endpoint");
             }
         } catch (Exception e) {
-            sendError(exchange, 500, "internal_error", "Request failed");
+            if (exchange.getResponseCode() == -1) {
+                sendError(exchange, 500, "internal_error", "Request failed");
+            }
         } finally {
             exchange.close();
         }

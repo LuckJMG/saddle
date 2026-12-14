@@ -24,10 +24,6 @@ public final class TickWaiter {
     private boolean closed = false;
     private String closeReason;
 
-    public synchronized long currentTick() {
-        return currentTick;
-    }
-
     public void onTick() {
         List<PendingWait> ready = null;
         long tickNow;
@@ -125,5 +121,9 @@ public final class TickWaiter {
         for (PendingWait wait : cancelled) {
             wait.future().completeExceptionally(error);
         }
+    }
+
+    synchronized int pendingCount() {
+        return pending.size();
     }
 }

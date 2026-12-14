@@ -86,7 +86,7 @@ public final class ToolRegistry {
             id = Objects.requireNonNull(extension.id(), "extension.id()");
             extension.register(context);
             loadedIds.add(id);
-        } catch (RuntimeException error) {
+        } catch (RuntimeException | LinkageError error) {
             failures.add(new ExtensionLoadReport.Failure(id, error));
         }
     }

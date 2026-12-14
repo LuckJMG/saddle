@@ -18,7 +18,6 @@ public final class MessageBuffer {
 
     private final int capacity;
     private final Deque<Entry> entries = new ArrayDeque<>();
-    private long nextSeq = 1L;
     private long lastSeq = 0L;
 
     public MessageBuffer() {
@@ -33,8 +32,7 @@ public final class MessageBuffer {
     }
 
     public synchronized void record(String kind, String text) {
-        long seq = nextSeq++;
-        lastSeq = seq;
+        long seq = ++lastSeq;
         if (entries.size() >= capacity) {
             entries.removeFirst();
         }
@@ -42,6 +40,9 @@ public final class MessageBuffer {
     }
 
     public synchronized ReadResult read(long sinceSeq, int limit, boolean clear) {
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be >= 1");
+        }
         List<Entry> matched = new ArrayList<>();
         for (Entry entry : entries) {
             if (entry.seq() > sinceSeq) {

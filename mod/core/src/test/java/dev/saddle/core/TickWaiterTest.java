@@ -24,8 +24,7 @@ final class TickWaiterTest {
             }
         });
 
-        // Give the waiter thread a moment to register, then advance 3 ticks.
-        Thread.sleep(30);
+        awaitPending(waiter, 1);
         waiter.onTick();
         waiter.onTick();
         waiter.onTick();
@@ -59,7 +58,7 @@ final class TickWaiterTest {
             }
         });
 
-        Thread.sleep(30);
+        awaitPending(waiter, 1);
         waiter.cancelAll("Server stopping");
 
         ToolException ex = failure.get(2, TimeUnit.SECONDS);
@@ -77,5 +76,15 @@ final class TickWaiterTest {
         JsonObject tooMany = new JsonObject();
         tooMany.addProperty("ticks", 201);
         assertEquals(StandardTools.ERR_INVALID_ARGS, assertThrows(ToolException.class, () -> tool.execute(tooMany)).code());
+    }
+
+    private static void awaitPending(TickWaiter waiter, int expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (waiter.pendingCount() < expected) {
+            if (System.nanoTime() >= deadline) {
+                throw new AssertionError("Timed out waiting for " + expected + " pending waiter(s)");
+            }
+            Thread.sleep(1);
+        }
     }
 }
