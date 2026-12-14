@@ -234,6 +234,7 @@ final class PlayerActionTools {
         private int ticks;
         private Boolean previousShiftKeyDown;
         private Vec3 motion;
+        private boolean horizontalCollision;
         private double bestDistance = Double.MAX_VALUE;
         private int ticksWithoutProgress;
 
@@ -281,7 +282,7 @@ final class PlayerActionTools {
                 player.setYHeadRot(yaw);
                 // The client scales its own input by the sneaking speed, and the server does not.
                 forward = sneaking ? SNEAKING_SPEED : 1.0F;
-                if (player.horizontalCollision && player.onGround()) {
+                if (horizontalCollision && player.onGround()) {
                     player.jumpFromGround();
                 }
             }
@@ -289,17 +290,18 @@ final class PlayerActionTools {
             Vec3 start = player.position();
             player.travel(new Vec3(0.0, 0.0, forward));
             motion = player.getDeltaMovement();
+            horizontalCollision = player.horizontalCollision;
             // ServerPlayer applies fall damage only from client movement packets, through doCheckFallDamage.
             Vec3 moved = player.position().subtract(start);
             player.doCheckFallDamage(moved.x, moved.y, moved.z, player.onGround());
             player.serverLevel().getChunkSource().move(player);
 
-            // Count only ground ticks without horizontal progress, so a long fall or a jump does not count as stuck.
+            // Count ground or horizontally blocked ticks without progress, so a free fall does not count as stuck.
             double distance = Math.hypot(target.x - player.getX(), target.z - player.getZ());
             if (distance < bestDistance - MIN_PROGRESS) {
                 bestDistance = distance;
                 ticksWithoutProgress = 0;
-            } else if (!arrived && player.onGround() && ++ticksWithoutProgress >= STUCK_TICKS) {
+            } else if (!arrived && (player.onGround() || horizontalCollision) && ++ticksWithoutProgress >= STUCK_TICKS) {
                 return result("failed", "Player is stuck", player);
             }
             return null;
