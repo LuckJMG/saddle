@@ -35,9 +35,10 @@ type modMetadata struct {
 }
 
 type includedMod struct {
-	ModID  string `json:"modId"`
-	File   string `json:"file"`
-	Reason string `json:"reason"`
+	ModID   string `json:"modId"`
+	File    string `json:"file"`
+	Reason  string `json:"reason"`
+	srcPath string
 }
 
 func runSubset(out io.Writer, args []string) int {
@@ -97,7 +98,38 @@ func runSubset(out io.Writer, args []string) int {
 		)
 	}
 
-	// BFS over transitive required dependencies.
+	included, missingDeps := resolveSubset(byModID, requested)
+	if err := writeSubsetOutput(absTo, included, *copyFiles, *cleanDst); err != nil {
+		return writeError(out, ExitToolError, "io_error", err.Error())
+	}
+
+	mode := "symlink"
+	if *copyFiles {
+		mode = "copy"
+	}
+
+	raw, _ := json.Marshal(struct {
+		OK                  bool          `json:"ok"`
+		From                string        `json:"from"`
+		To                  string        `json:"to"`
+		Mode                string        `json:"mode"`
+		Requested           []string      `json:"requested"`
+		Included            []includedMod `json:"included"`
+		MissingDependencies []string      `json:"missingDependencies"`
+	}{
+		OK:                  true,
+		From:                absFrom,
+		To:                  absTo,
+		Mode:                mode,
+		Requested:           requested,
+		Included:            included,
+		MissingDependencies: missingDeps,
+	})
+	fmt.Fprintln(out, string(raw))
+	return ExitOK
+}
+
+func resolveSubset(byModID map[string]*modMetadata, requested []string) ([]includedMod, []string) {
 	selectedFiles := make(map[string]includedMod)
 	visitedModIDs := make(map[string]bool)
 	missingDepsSet := make(map[string]bool)
@@ -128,9 +160,10 @@ func runSubset(out io.Writer, args []string) int {
 
 		if _, exists := selectedFiles[meta.AbsPath]; !exists {
 			selectedFiles[meta.AbsPath] = includedMod{
-				ModID:  item.id,
-				File:   meta.File,
-				Reason: item.reason,
+				ModID:   item.id,
+				File:    meta.File,
+				Reason:  item.reason,
+				srcPath: meta.AbsPath,
 			}
 		}
 		for _, provided := range meta.ModIDs {
@@ -144,33 +177,15 @@ func runSubset(out io.Writer, args []string) int {
 		}
 	}
 
-	if err := os.MkdirAll(absTo, 0o755); err != nil {
-		return writeError(out, ExitToolError, "io_error", fmt.Sprintf("cannot create destination directory: %v", err))
-	}
-	if *cleanDst {
-		if err := cleanJarFiles(absTo); err != nil {
-			return writeError(out, ExitToolError, "io_error", fmt.Sprintf("cannot clean destination directory: %v", err))
-		}
-	}
-
-	included := make([]includedMod, 0, len(selectedFiles))
 	paths := make([]string, 0, len(selectedFiles))
 	for p := range selectedFiles {
 		paths = append(paths, p)
 	}
 	sort.Strings(paths)
 
-	mode := "symlink"
-	if *copyFiles {
-		mode = "copy"
-	}
+	included := make([]includedMod, 0, len(paths))
 	for _, srcPath := range paths {
-		entry := selectedFiles[srcPath]
-		dstPath := filepath.Join(absTo, entry.File)
-		if err := placeJar(srcPath, dstPath, *copyFiles); err != nil {
-			return writeError(out, ExitToolError, "io_error", fmt.Sprintf("failed to place %s: %v", entry.File, err))
-		}
-		included = append(included, entry)
+		included = append(included, selectedFiles[srcPath])
 	}
 
 	missingDeps := make([]string, 0, len(missingDepsSet))
@@ -179,25 +194,25 @@ func runSubset(out io.Writer, args []string) int {
 	}
 	sort.Strings(missingDeps)
 
-	raw, _ := json.Marshal(struct {
-		OK                  bool          `json:"ok"`
-		From                string        `json:"from"`
-		To                  string        `json:"to"`
-		Mode                string        `json:"mode"`
-		Requested           []string      `json:"requested"`
-		Included            []includedMod `json:"included"`
-		MissingDependencies []string      `json:"missingDependencies"`
-	}{
-		OK:                  true,
-		From:                absFrom,
-		To:                  absTo,
-		Mode:                mode,
-		Requested:           requested,
-		Included:            included,
-		MissingDependencies: missingDeps,
-	})
-	fmt.Fprintln(out, string(raw))
-	return ExitOK
+	return included, missingDeps
+}
+
+func writeSubsetOutput(absTo string, selected []includedMod, copyMode, clean bool) error {
+	if err := os.MkdirAll(absTo, 0o755); err != nil {
+		return fmt.Errorf("cannot create destination directory: %w", err)
+	}
+	if clean {
+		if err := cleanJarFiles(absTo); err != nil {
+			return fmt.Errorf("cannot clean destination directory: %w", err)
+		}
+	}
+	for _, entry := range selected {
+		dstPath := filepath.Join(absTo, entry.File)
+		if err := placeJar(entry.srcPath, dstPath, copyMode); err != nil {
+			return fmt.Errorf("failed to place %s: %w", entry.File, err)
+		}
+	}
+	return nil
 }
 
 func sameDirectory(a, b string) bool {
