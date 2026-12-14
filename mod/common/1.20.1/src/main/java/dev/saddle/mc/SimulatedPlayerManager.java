@@ -1,6 +1,7 @@
 package dev.saddle.mc;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import dev.saddle.core.MessageBuffer;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -25,10 +27,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Manages simulated ServerPlayer instances on the Minecraft server thread.
@@ -123,7 +128,43 @@ final class SimulatedPlayerManager implements SimulatedPlayerLookup {
             }
         }
         result.add("inventory", inventoryJson);
+        result.add("heldItem", itemJson(player.getMainHandItem()));
+        result.add("offhandItem", itemJson(player.getOffhandItem()));
+        result.addProperty("experienceLevel", player.experienceLevel);
+        result.addProperty("experienceProgress", player.experienceProgress);
+        result.addProperty("totalExperience", player.totalExperience);
+
+        JsonArray effectsJson = new JsonArray();
+        for (MobEffectInstance effect : player.getActiveEffects()) {
+            JsonObject effectJson = new JsonObject();
+            effectJson.addProperty("effect", BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString());
+            effectJson.addProperty("amplifier", effect.getAmplifier());
+            effectJson.addProperty("durationTicks", effect.getDuration());
+            effectsJson.add(effectJson);
+        }
+        result.add("effects", effectsJson);
+
+        HitResult hit = player.pick(player.isCreative() ? 5.0 : 4.5, 1.0F, false);
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos pos = blockHit.getBlockPos();
+            JsonObject lookingAt = new JsonObject();
+            lookingAt.addProperty("x", pos.getX());
+            lookingAt.addProperty("y", pos.getY());
+            lookingAt.addProperty("z", pos.getZ());
+            lookingAt.addProperty("face", blockHit.getDirection().getName());
+            lookingAt.addProperty("block", BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(pos).getBlock()).toString());
+            result.add("lookingAt", lookingAt);
+        } else {
+            result.add("lookingAt", JsonNull.INSTANCE);
+        }
         return result;
+    }
+
+    private static JsonObject itemJson(ItemStack stack) {
+        JsonObject json = new JsonObject();
+        json.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        json.addProperty("count", stack.getCount());
+        return json;
     }
 
     @Override

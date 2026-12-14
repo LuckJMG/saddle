@@ -211,7 +211,7 @@ func TestAdapterContract(t *testing.T) {
 	}
 
 	stateA := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
-	for _, field := range []string{"x", "y", "z", "yaw", "pitch", "health", "foodLevel", "isAlive", "sneaking", "isUsingItem", "selectedSlot", "inventory"} {
+	for _, field := range []string{"x", "y", "z", "yaw", "pitch", "health", "foodLevel", "isAlive", "sneaking", "isUsingItem", "selectedSlot", "inventory", "heldItem", "offhandItem", "experienceLevel", "experienceProgress", "totalExperience", "effects", "lookingAt"} {
 		if _, exists := stateA[field]; !exists {
 			t.Fatalf("player.state missing field %q: %v", field, stateA)
 		}
@@ -272,6 +272,21 @@ func TestAdapterContract(t *testing.T) {
 	if stateAfterOverride["sneaking"] != true {
 		t.Fatalf("expected persistent sneaking=true to be restored after temporary override, got %v", stateAfterOverride)
 	}
+	lookingAt, ok := stateAfterOverride["lookingAt"].(map[string]any)
+	if !ok || int(lookingAt["y"].(float64)) != int(by)-1 || lookingAt["face"] != "up" {
+		t.Fatalf("expected player.state lookingAt to report the block below %s, got %v", botA, stateAfterOverride["lookingAt"])
+	}
+	callOK("server.command", fmt.Sprintf(`{"command":"effect give %s minecraft:speed 30 1"}`, botA))
+	callOK("server.command", fmt.Sprintf(`{"command":"experience add %s 3 levels"}`, botA))
+	stateWithEffects := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
+	effects, _ := stateWithEffects["effects"].([]any)
+	if len(effects) != 1 || effects[0].(map[string]any)["effect"] != "minecraft:speed" || int(effects[0].(map[string]any)["amplifier"].(float64)) != 1 {
+		t.Fatalf("expected one minecraft:speed effect with amplifier 1, got %v", stateWithEffects["effects"])
+	}
+	if int(stateWithEffects["experienceLevel"].(float64)) < 3 {
+		t.Fatalf("expected experienceLevel >= 3, got %v", stateWithEffects["experienceLevel"])
+	}
+	callOK("server.command", fmt.Sprintf(`{"command":"effect clear %s"}`, botA))
 
 	// 7. player.use_item (holdTicks, release, invalid combo).
 	callOK("player.use_item", fmt.Sprintf(`{"name":"%s","holdTicks":10}`, botA))

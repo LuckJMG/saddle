@@ -107,7 +107,7 @@ final class PlayerTools {
 
         @Override
         public String description() {
-            return "Returns position, rotation, health, hunger, gameMode, and inventory of a simulated player (args: name)";
+            return "Returns position, rotation, health, hunger, gameMode, inventory, held items, experience, effects, and the block in view of a simulated player (args: name)";
         }
 
         @Override
