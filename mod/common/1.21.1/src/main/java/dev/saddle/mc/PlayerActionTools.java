@@ -43,177 +43,110 @@ final class PlayerActionTools {
         Objects.requireNonNull(runner, "runner");
         Objects.requireNonNull(manager, "manager");
 
-        registry.register(new WalkTool(runner, manager));
-        registry.register(new BreakBlockTool(runner, manager));
-        registry.register(new WaitActionTool(runner, manager));
-        registry.register(new CancelActionTool(runner, manager));
-    }
-
-    private static final class WalkTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private WalkTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_WALK;
-        }
-
-        @Override
-        public String description() {
-            return "Starts to walk a simulated player in a straight line to a target with gravity, collision, and 1-block jumps; a sneaking player walks slower and does not fall off edges; wait with player.wait_action (args: name, x, y, z, optional sprint, sneaking, maxTicks 1..6000)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            Vec3 target = new Vec3(ToolArgs.requireDouble(args, "x"), ToolArgs.requireDouble(args, "y"), ToolArgs.requireDouble(args, "z"));
-            boolean sprint = ToolArgs.optionalBoolean(args, "sprint", false);
-            boolean sneaking = ToolArgs.optionalBoolean(args, "sneaking", false);
-            int maxTicks = ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
-            return runner.run(server -> manager.startAction(name, new WalkAction(target, sprint, sneaking, maxTicks)));
-        }
-    }
-
-    private static final class BreakBlockTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private BreakBlockTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_BREAK_BLOCK;
-        }
-
-        @Override
-        public String description() {
-            return "Breaks one block; the default mode starts to mine it with the held item at the real destroy speed, returns status running, and ends via player.wait_action, while instant true breaks it at once; final fields: name, action, status, optional reason, ticks, x, y, z, previousBlock, block; fails with invalid_args if out of vanilla reach unless ignoreReach is true (args: name, x, y, z, optional face, maxTicks 1..6000, instant, ignoreReach)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            int x = ToolArgs.requireInt(args, "x");
-            int y = ToolArgs.requireInt(args, "y");
-            int z = ToolArgs.requireInt(args, "z");
-            boolean instant = ToolArgs.optionalBoolean(args, "instant", false);
-            String face = ToolArgs.optionalString(args, "face");
-            Integer rawMaxTicks = ToolArgs.optionalInt(args, "maxTicks");
-            if (instant && (face != null || rawMaxTicks != null)) {
-                throw new ToolException(
-                    StandardTools.ERR_INVALID_ARGS,
-                    "'face' and 'maxTicks' apply only to the default mining mode, so they cannot be set with instant true"
-                );
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_WALK,
+            "Starts to walk a simulated player in a straight line to a target with gravity, collision, and 1-block jumps; a sneaking player walks slower and does not fall off edges; wait with player.wait_action (args: name, x, y, z, optional sprint, sneaking, maxTicks 1..6000)",
+            args -> walk(runner, manager, args)
+        ));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_BREAK_BLOCK,
+            "Breaks one block; the default mode starts to mine it with the held item at the real destroy speed, returns status running, and ends via player.wait_action, while instant true breaks it at once; final fields: name, action, status, optional reason, ticks, x, y, z, previousBlock, block; fails with invalid_args if out of vanilla reach unless ignoreReach is true (args: name, x, y, z, optional face, maxTicks 1..6000, instant, ignoreReach)",
+            args -> breakBlock(runner, manager, args)
+        ));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_WAIT_ACTION,
+            "Waits until the current or last action of a simulated player ends and returns its result (args: name, optional timeoutMs 1000..30000)",
+            args -> waitAction(runner, manager, args)
+        ));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_CANCEL_ACTION,
+            "Cancels the running action of a simulated player (args: name)",
+            args -> {
+                String name = ToolArgs.requireString(args, "name");
+                return runner.run(server -> manager.cancelAction(name));
             }
-            Direction direction = face != null ? Direction.byName(ToolArgs.parseFaceName(face)) : null;
-            int maxTicks = instant ? 0 : ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
-            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
-            BlockPos pos = new BlockPos(x, y, z);
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                if (!ignoreReach) {
-                    SimulatedPlayerManager.requireBlockInReach(player, pos);
-                }
-                return instant ? breakAtOnce(player, pos) : manager.startAction(name, new MineAction(pos, direction, maxTicks));
-            });
-        }
-
-        private static JsonObject breakAtOnce(ServerPlayer player, BlockPos pos) {
-            BlockState beforeState = player.serverLevel().getBlockState(pos);
-            String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
-
-            boolean destroyed = !beforeState.isAir() && player.gameMode.destroyBlock(pos);
-            if (destroyed) {
-                player.swing(InteractionHand.MAIN_HAND, true);
-            }
-
-            BlockState afterState = player.serverLevel().getBlockState(pos);
-            String status = destroyed ? "completed" : "failed";
-            String reason = destroyed
-                ? null
-                : (beforeState.isAir() ? "Block is air" : "Server refused to break the block");
-            JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
-            result.addProperty("name", player.getGameProfile().getName());
-            result.addProperty("action", "break_block");
-            result.addProperty("ticks", 0);
-            result.addProperty("x", pos.getX());
-            result.addProperty("y", pos.getY());
-            result.addProperty("z", pos.getZ());
-            result.addProperty("previousBlock", previousBlock);
-            result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
-            return result;
-        }
+        ));
     }
 
-    private static final class WaitActionTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private WaitActionTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_WAIT_ACTION;
-        }
-
-        @Override
-        public String description() {
-            return "Waits until the current or last action of a simulated player ends and returns its result (args: name, optional timeoutMs 1000..30000)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            int timeoutMs = ToolArgs.parseBoundedInt(args, "timeoutMs", DEFAULT_WAIT_TIMEOUT_MS, MIN_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS);
-            CompletableFuture<JsonObject> result = runner.run(server -> manager.actionResult(name));
-            try {
-                return result.get(timeoutMs, TimeUnit.MILLISECONDS);
-            } catch (TimeoutException e) {
-                throw new ToolException(StandardTools.ERR_WAIT_TIMEOUT, "Action of '" + name + "' still runs after " + timeoutMs + "ms");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new ToolException("interrupted", "Wait interrupted");
-            } catch (ExecutionException e) {
-                throw new IllegalStateException("Action results complete only normally", e);
-            }
-        }
+    private static JsonElement walk(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        Vec3 target = new Vec3(ToolArgs.requireDouble(args, "x"), ToolArgs.requireDouble(args, "y"), ToolArgs.requireDouble(args, "z"));
+        boolean sprint = ToolArgs.optionalBoolean(args, "sprint", false);
+        boolean sneaking = ToolArgs.optionalBoolean(args, "sneaking", false);
+        int maxTicks = ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
+        return runner.run(server -> manager.startAction(name, new WalkAction(target, sprint, sneaking, maxTicks)));
     }
 
-    private static final class CancelActionTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
+    private static JsonElement breakBlock(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        int x = ToolArgs.requireInt(args, "x");
+        int y = ToolArgs.requireInt(args, "y");
+        int z = ToolArgs.requireInt(args, "z");
+        boolean instant = ToolArgs.optionalBoolean(args, "instant", false);
+        String face = ToolArgs.optionalString(args, "face");
+        Integer rawMaxTicks = ToolArgs.optionalInt(args, "maxTicks");
+        if (instant && (face != null || rawMaxTicks != null)) {
+            throw new ToolException(
+                StandardTools.ERR_INVALID_ARGS,
+                "'face' and 'maxTicks' apply only to the default mining mode, so they cannot be set with instant true"
+            );
+        }
+        Direction direction = face != null ? Direction.byName(ToolArgs.parseFaceName(face)) : null;
+        int maxTicks = instant ? 0 : ToolArgs.parseBoundedInt(args, "maxTicks", DEFAULT_MAX_TICKS, 1, MAX_TICKS);
+        boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
+        BlockPos pos = new BlockPos(x, y, z);
 
-        private CancelActionTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
+        return runner.run(server -> {
+            ServerPlayer player = manager.requirePlayer(name);
+            if (!ignoreReach) {
+                SimulatedPlayerManager.requireBlockInReach(player, pos);
+            }
+            return instant ? breakAtOnce(player, pos) : manager.startAction(name, new MineAction(pos, direction, maxTicks));
+        });
+    }
+
+    private static JsonObject breakAtOnce(ServerPlayer player, BlockPos pos) {
+        BlockState beforeState = player.serverLevel().getBlockState(pos);
+        String previousBlock = BuiltInRegistries.BLOCK.getKey(beforeState.getBlock()).toString();
+
+        boolean destroyed = !beforeState.isAir() && player.gameMode.destroyBlock(pos);
+        if (destroyed) {
+            player.swing(InteractionHand.MAIN_HAND, true);
         }
 
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_CANCEL_ACTION;
-        }
+        BlockState afterState = player.serverLevel().getBlockState(pos);
+        String status = destroyed ? "completed" : "failed";
+        String reason = destroyed
+            ? null
+            : (beforeState.isAir() ? "Block is air" : "Server refused to break the block");
+        JsonObject result = SimulatedPlayerManager.actionStatus(status, reason);
+        result.addProperty("name", player.getGameProfile().getName());
+        result.addProperty("action", "break_block");
+        result.addProperty("ticks", 0);
+        result.addProperty("x", pos.getX());
+        result.addProperty("y", pos.getY());
+        result.addProperty("z", pos.getZ());
+        result.addProperty("previousBlock", previousBlock);
+        result.addProperty("block", BuiltInRegistries.BLOCK.getKey(afterState.getBlock()).toString());
+        return result;
+    }
 
-        @Override
-        public String description() {
-            return "Cancels the running action of a simulated player (args: name)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            return runner.run(server -> manager.cancelAction(name));
+    private static JsonElement waitAction(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        int timeoutMs = ToolArgs.parseBoundedInt(args, "timeoutMs", DEFAULT_WAIT_TIMEOUT_MS, MIN_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS);
+        CompletableFuture<JsonObject> result = runner.run(server -> manager.actionResult(name));
+        try {
+            return result.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            throw new ToolException(StandardTools.ERR_WAIT_TIMEOUT, "Action of '" + name + "' still runs after " + timeoutMs + "ms");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ToolException("interrupted", "Wait interrupted");
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Action results complete only normally", e);
         }
     }
 

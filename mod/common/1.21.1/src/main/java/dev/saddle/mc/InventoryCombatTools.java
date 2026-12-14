@@ -29,147 +29,99 @@ final class InventoryCombatTools {
         Objects.requireNonNull(runner, "runner");
         Objects.requireNonNull(manager, "manager");
 
-        registry.register(new SelectSlotTool(runner, manager));
-        registry.register(new AttackEntityTool(runner, manager));
-        registry.register(new InteractEntityTool(runner, manager));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_SELECT_SLOT,
+            "Selects an active hotbar slot (0 to 8) for a simulated player (args: name, slot)",
+            args -> selectSlot(runner, manager, args)
+        ));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_ATTACK_ENTITY,
+            "Attacks an entity by UUID in the player's dimension via Player.attack; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional ignoreReach)",
+            args -> attackEntity(runner, manager, args)
+        ));
+        registry.register(SaddleTool.of(
+            StandardTools.PLAYER_INTERACT_ENTITY,
+            "Right-clicks an entity by UUID via Player.interactOn; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional hand, ignoreReach)",
+            args -> interactEntity(runner, manager, args)
+        ));
     }
 
-    private static final class SelectSlotTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
+    private static JsonElement selectSlot(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        int slot = ToolArgs.requireHotbarSlot(args, "slot");
 
-        private SelectSlotTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
+        return runner.run(server -> {
+            ServerPlayer player = manager.requirePlayer(name);
+            player.getInventory().selected = slot;
+            ItemStack held = player.getMainHandItem();
 
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_SELECT_SLOT;
-        }
-
-        @Override
-        public String description() {
-            return "Selects an active hotbar slot (0 to 8) for a simulated player (args: name, slot)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            int slot = ToolArgs.requireHotbarSlot(args, "slot");
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                player.getInventory().selected = slot;
-                ItemStack held = player.getMainHandItem();
-
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("selectedSlot", slot);
-                result.addProperty("item", BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
-                result.addProperty("count", held.getCount());
-                return result;
-            });
-        }
+            JsonObject result = new JsonObject();
+            result.addProperty("name", player.getGameProfile().getName());
+            result.addProperty("selectedSlot", slot);
+            result.addProperty("item", BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
+            result.addProperty("count", held.getCount());
+            return result;
+        });
     }
 
-    private static final class AttackEntityTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
+    private static JsonElement attackEntity(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
+        boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
-        private AttackEntityTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
+        return runner.run(server -> {
+            ServerPlayer player = manager.requirePlayer(name);
+            Entity target = requireTargetEntity(player, targetUuid);
+            if (!ignoreReach) {
+                SimulatedPlayerManager.requireEntityInReach(player, target);
+            }
 
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_ATTACK_ENTITY;
-        }
+            player.attack(target);
+            player.swing(InteractionHand.MAIN_HAND, true);
 
-        @Override
-        public String description() {
-            return "Attacks an entity by UUID in the player's dimension via Player.attack; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional ignoreReach)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
-            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                Entity target = requireTargetEntity(player, targetUuid);
-                if (!ignoreReach) {
-                    SimulatedPlayerManager.requireEntityInReach(player, target);
-                }
-
-                player.attack(target);
-                player.swing(InteractionHand.MAIN_HAND, true);
-
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("targetUuid", target.getUUID().toString());
-                result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
-                result.addProperty("targetAlive", target.isAlive());
-                if (target instanceof LivingEntity living) {
-                    result.addProperty("targetHealth", living.getHealth());
-                    result.addProperty("targetMaxHealth", living.getMaxHealth());
-                }
-                return result;
-            });
-        }
+            JsonObject result = new JsonObject();
+            result.addProperty("name", player.getGameProfile().getName());
+            result.addProperty("targetUuid", target.getUUID().toString());
+            result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
+            result.addProperty("targetAlive", target.isAlive());
+            if (target instanceof LivingEntity living) {
+                result.addProperty("targetHealth", living.getHealth());
+                result.addProperty("targetMaxHealth", living.getMaxHealth());
+            }
+            return result;
+        });
     }
 
-    private static final class InteractEntityTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
+    private static JsonElement interactEntity(ServerThreadRunner runner, SimulatedPlayerManager manager, JsonObject args)
+        throws ToolException {
+        String name = ToolArgs.requireString(args, "name");
+        UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
+        String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
+        boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
 
-        private InteractEntityTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
+        return runner.run(server -> {
+            ServerPlayer player = manager.requirePlayer(name);
+            Entity target = requireTargetEntity(player, targetUuid);
+            if (!ignoreReach) {
+                SimulatedPlayerManager.requireEntityInReach(player, target);
+            }
+            InteractionHand hand = "off".equals(handName) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_INTERACT_ENTITY;
-        }
+            InteractionResult interaction = player.interactOn(target, hand);
+            if (interaction.shouldSwing()) {
+                player.swing(hand, true);
+            }
 
-        @Override
-        public String description() {
-            return "Right-clicks an entity by UUID via Player.interactOn; fails with invalid_args if the entity is out of vanilla reach (args: name, uuid, optional hand, ignoreReach)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            UUID targetUuid = ToolArgs.requireUuid(args, "uuid");
-            String handName = ToolArgs.parseHandName(ToolArgs.optionalString(args, "hand"));
-            boolean ignoreReach = ToolArgs.optionalBoolean(args, "ignoreReach", false);
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                Entity target = requireTargetEntity(player, targetUuid);
-                if (!ignoreReach) {
-                    SimulatedPlayerManager.requireEntityInReach(player, target);
-                }
-                InteractionHand hand = "off".equals(handName) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-
-                InteractionResult interaction = player.interactOn(target, hand);
-                if (interaction.shouldSwing()) {
-                    player.swing(hand, true);
-                }
-
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("targetUuid", target.getUUID().toString());
-                result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
-                result.addProperty("hand", handName);
-                result.addProperty("interactionResult", interaction.name());
-                return result;
-            });
-        }
+            JsonObject result = new JsonObject();
+            result.addProperty("name", player.getGameProfile().getName());
+            result.addProperty("targetUuid", target.getUUID().toString());
+            result.addProperty("entityType", BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
+            result.addProperty("hand", handName);
+            result.addProperty("interactionResult", interaction.name());
+            return result;
+        });
     }
 
     private static Entity requireTargetEntity(ServerPlayer player, UUID targetUuid) throws ToolException {

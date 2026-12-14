@@ -7,8 +7,6 @@ import dev.saddle.core.SaddleTool;
 import dev.saddle.core.StandardTools;
 import dev.saddle.core.ToolArgs;
 import dev.saddle.core.ToolException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,14 +53,14 @@ final class ServerCommandTool implements SaddleTool {
 
     /** Runs a command from the given source and returns its success, return value, and output lines. */
     static JsonObject runCommand(MinecraftServer server, CommandSourceStack source, String rawCommand) {
-        List<String> lines = new ArrayList<>();
+        JsonArray output = new JsonArray();
         AtomicBoolean succeeded = new AtomicBoolean(false);
         AtomicInteger returnValue = new AtomicInteger(0);
 
         CommandSource capturingSource = new CommandSource() {
             @Override
             public void sendSystemMessage(Component component) {
-                lines.add(component.getString());
+                output.add(component.getString());
             }
 
             @Override
@@ -89,11 +87,6 @@ final class ServerCommandTool implements SaddleTool {
             });
 
         server.getCommands().performPrefixedCommand(sourceStack, rawCommand);
-
-        JsonArray output = new JsonArray();
-        for (String line : lines) {
-            output.add(line);
-        }
 
         JsonObject result = new JsonObject();
         result.addProperty("command", rawCommand);
