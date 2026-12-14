@@ -16,8 +16,10 @@ import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -32,6 +34,8 @@ public class SimulatedPlayerConnection extends Connection {
     private volatile boolean connected = true;
     private boolean disconnectionHandled = false;
     private boolean respawnRequested = false;
+    private boolean teleportPending = false;
+    private int pendingTeleportId;
     protected ProtocolInfo<?> inboundProtocol;
     private PacketListener listener;
     private DisconnectionDetails disconnectionDetails;
@@ -92,6 +96,10 @@ public class SimulatedPlayerConnection extends Connection {
                 ? playerChat.unsignedContent().getString()
                 : playerChat.body().content();
             messageBuffer.record("player_chat", text);
+        } else if (packet instanceof ClientboundPlayerPositionPacket position) {
+            // A client confirms each teleport, and the server keeps isChangingDimension set until it does.
+            teleportPending = true;
+            pendingTeleportId = position.getId();
         } else if (packet instanceof ClientboundGameEventPacket gameEvent
             && gameEvent.getEvent() == ClientboundGameEventPacket.WIN_GAME) {
             // A client sends PERFORM_RESPAWN after the End credits, and the player stays out of any level until then.
@@ -144,6 +152,10 @@ public class SimulatedPlayerConnection extends Connection {
 
     @Override
     public void tick() {
+        if (connected && teleportPending && listener instanceof ServerGamePacketListenerImpl gameListener) {
+            teleportPending = false;
+            gameListener.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(pendingTeleportId));
+        }
         if (connected && respawnRequested && listener instanceof ServerGamePacketListenerImpl gameListener) {
             respawnRequested = false;
             gameListener.handleClientCommand(
