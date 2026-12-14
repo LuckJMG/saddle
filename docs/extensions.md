@@ -15,13 +15,11 @@ Implement `dev.saddle.core.SaddleExtension`. Read `ServerThreadRunner` and `Simu
 ```java
 package com.example.myextension;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.saddle.core.ExtensionContext;
 import dev.saddle.core.SaddleExtension;
 import dev.saddle.core.SaddleTool;
 import dev.saddle.core.ToolArgs;
-import dev.saddle.core.ToolException;
 import dev.saddle.mc.ServerThreadRunner;
 import dev.saddle.mc.SimulatedPlayerLookup;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,19 +35,10 @@ public final class ExampleSaddleExtension implements SaddleExtension {
         ServerThreadRunner runner = context.requireService(ServerThreadRunner.class);
         SimulatedPlayerLookup players = context.requireService(SimulatedPlayerLookup.class);
 
-        context.registry().register(new SaddleTool() {
-            @Override
-            public String name() {
-                return "example.player_xp";
-            }
-
-            @Override
-            public String description() {
-                return "Returns experience level and progress for a simulated player (args: name)";
-            }
-
-            @Override
-            public JsonElement execute(JsonObject args) throws ToolException {
+        context.registry().register(SaddleTool.of(
+            "example.player_xp",
+            "Returns experience level and progress for a simulated player (args: name)",
+            args -> {
                 String name = ToolArgs.requireString(args, "name");
                 return runner.run(server -> {
                     ServerPlayer player = players.requirePlayer(name);
@@ -60,7 +49,7 @@ public final class ExampleSaddleExtension implements SaddleExtension {
                     return result;
                 });
             }
-        });
+        ));
     }
 }
 ```

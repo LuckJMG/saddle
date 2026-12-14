@@ -2,6 +2,24 @@
 
 This file lists the notable changes of each Saddle release, with the newest release first. Saddle uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Breaking changes
+
+* Merged `player.mine` into `player.break_block`, which now mines with progress by default and accepts `instant: true` for instant breaking. Reach is checked at call time on the server thread for both modes. ([ad04f91](https://github.com/LuckJMG/saddle/commit/ad04f91))
+* Removed `player.drop_item`. Drop hotbar items with `container.click` using `clickType: "throw"` (`button: 0` for one item, `button: 1` for the full stack). ([27b062b](https://github.com/LuckJMG/saddle/commit/27b062b))
+* Unified JSON output schemas across server and client tools: `player.break_block` returns `name`, `action`, `status`, optional `reason`, `ticks`, `x`, `y`, `z`, `previousBlock`, and `block` in both modes (removing `destroyed` and `minedBlock`), `player.list` returns an object with `count` and `players`, `world.nearby`, `player.attack_entity`, and `player.interact_entity` use `entityType`, `container.state` uses `slot` instead of `index`, `player.state` always includes `lookingAt` with `type: "block"` or `type: "miss"`, and `client.look` returns `lookingAt` instead of `target`. ([bb3b129](https://github.com/LuckJMG/saddle/commit/bb3b129))
+
+### Added
+
+* Added `SaddleTool.of` so extensions and adapters can register stateless tools without anonymous subclasses. ([91bc02b](https://github.com/LuckJMG/saddle/commit/91bc02b))
+* Configured the Saddle mod icon across all four loaders and added adaptive SVG wordmark logos to the README. ([dbd8e4f](https://github.com/LuckJMG/saddle/commit/dbd8e4f), [c8eaa86](https://github.com/LuckJMG/saddle/commit/c8eaa86))
+
+### Fixed
+
+* Preserved `horizontalCollision` across server ticks in `player.walk` so simulated players reliably jump 1-block steps instead of stalling. ([c8553fc](https://github.com/LuckJMG/saddle/commit/c8553fc))
+* Hardened `SessionFile` atomic writes, `BridgeServer` request limits, buffer bounds, extension loading, `MainThreadRunner` task cancellation on timeout or interruption, common tool validation and cleanup, CLI `subset` jar and TOML parsing, and `release-notes.sh` tag validation. ([0bb4e52](https://github.com/LuckJMG/saddle/commit/0bb4e52), [fb22af3](https://github.com/LuckJMG/saddle/commit/fb22af3), [c738f19](https://github.com/LuckJMG/saddle/commit/c738f19), [d188863](https://github.com/LuckJMG/saddle/commit/d188863), [7f88d6d](https://github.com/LuckJMG/saddle/commit/7f88d6d))
+
 ## 1.0.0 - 2026-12-14
 
 ### Release highlights
