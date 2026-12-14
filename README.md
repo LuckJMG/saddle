@@ -177,6 +177,7 @@ cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.21.1:build :f
 
 ## Additional documentation
 
+* [Changelog](CHANGELOG.md) lists the notable changes of each release.
 * [Write a Saddle extension](docs/extensions.md) explains how to add custom tools for any mod.
 * [AGENTS.md](AGENTS.md) documents the repository layout, build commands, and test suites for contributors and coding agents.
 
