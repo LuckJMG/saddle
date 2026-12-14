@@ -147,13 +147,13 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.cancel_action` | Cancels the running action of a simulated player. |
 | `world.nearby` | Lists blocks and entities within 16 blocks of a point. |
 | `world.entity_count` | Counts the loaded entities by type in one dimension or in all dimensions. |
-| `world.block_entity` | Returns the block entity NBT of one block as SNBT, cut to `maxLength` characters. The `blockEntity` and `nbt` fields are absent if the block has no block entity. |
-| `world.entity` | Returns the state of one loaded entity by UUID: position, vehicle, passengers, health, effects, and the NBT as SNBT, cut to `maxLength` characters. |
 | `container.state` | Returns the slots of the open container. |
 | `container.click` | Clicks a container slot. |
 | `container.close` | Closes the open container. |
 
 To teleport or aim a simulated player, run the vanilla `tp` command with `server.command`, for example `execute in minecraft:the_nether run tp Bot1 10 64 10 90 0` or `tp Bot1 ~ ~ ~ facing 5 64 5`. Use `player.walk` for movement with physics.
+
+To read the NBT of a block entity or an entity, run the vanilla `data get` command with `server.command`, for example `data get block x y z Items[0]` or `data get entity <uuid> Health`.
 
 The client bridge is part of the same Saddle jar. When you enable Saddle in a Minecraft client, it registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads. Use `--client` to call them.
 

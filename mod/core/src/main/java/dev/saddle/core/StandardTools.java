@@ -24,8 +24,6 @@ public final class StandardTools {
     public static final String PLAYER_USE_ITEM = "player.use_item";
     public static final String WORLD_NEARBY = "world.nearby";
     public static final String WORLD_ENTITY_COUNT = "world.entity_count";
-    public static final String WORLD_BLOCK_ENTITY = "world.block_entity";
-    public static final String WORLD_ENTITY = "world.entity";
 
     public static final String PLAYER_SELECT_SLOT = "player.select_slot";
     public static final String PLAYER_DROP_ITEM = "player.drop_item";
