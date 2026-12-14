@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "saddle",
+  "version": "0.1.0-SNAPSHOT",
+  "name": "Saddle",
+  "description": "Agent-first test harness and toolset for Minecraft mod development.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.saddle.fabric.SaddleFabricMod"
+    ],
+    "client": [
+      "dev.saddle.fabric.client.SaddleFabricClientMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
