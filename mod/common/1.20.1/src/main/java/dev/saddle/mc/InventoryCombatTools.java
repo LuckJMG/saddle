@@ -30,7 +30,6 @@ final class InventoryCombatTools {
         Objects.requireNonNull(manager, "manager");
 
         registry.register(new SelectSlotTool(runner, manager));
-        registry.register(new DropItemTool(runner, manager));
         registry.register(new AttackEntityTool(runner, manager));
         registry.register(new InteractEntityTool(runner, manager));
     }
@@ -69,46 +68,6 @@ final class InventoryCombatTools {
                 result.addProperty("selectedSlot", slot);
                 result.addProperty("item", BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
                 result.addProperty("count", held.getCount());
-                return result;
-            });
-        }
-    }
-
-    private static final class DropItemTool implements SaddleTool {
-        private final ServerThreadRunner runner;
-        private final SimulatedPlayerManager manager;
-
-        private DropItemTool(ServerThreadRunner runner, SimulatedPlayerManager manager) {
-            this.runner = runner;
-            this.manager = manager;
-        }
-
-        @Override
-        public String name() {
-            return StandardTools.PLAYER_DROP_ITEM;
-        }
-
-        @Override
-        public String description() {
-            return "Drops one item or the entire held stack from the main hand (args: name, optional all)";
-        }
-
-        @Override
-        public JsonElement execute(JsonObject args) throws ToolException {
-            String name = ToolArgs.requireString(args, "name");
-            boolean dropAll = ToolArgs.optionalBoolean(args, "all", false);
-
-            return runner.run(server -> {
-                ServerPlayer player = manager.requirePlayer(name);
-                boolean dropped = player.drop(dropAll);
-                ItemStack remaining = player.getMainHandItem();
-
-                JsonObject result = new JsonObject();
-                result.addProperty("name", player.getGameProfile().getName());
-                result.addProperty("all", dropAll);
-                result.addProperty("dropped", dropped);
-                result.addProperty("item", BuiltInRegistries.ITEM.getKey(remaining.getItem()).toString());
-                result.addProperty("count", remaining.getCount());
                 return result;
             });
         }

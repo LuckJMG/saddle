@@ -29,7 +29,6 @@ var expectedStandardTools = []string{
 	"world.nearby",
 	"world.entity_count",
 	"player.select_slot",
-	"player.drop_item",
 	"player.attack_entity",
 	"player.interact_entity",
 	"player.break_block",
@@ -501,9 +500,10 @@ func TestAdapterContract(t *testing.T) {
 	if int(slotRes["selectedSlot"].(float64)) != 0 || slotRes["item"] != "minecraft:stone" {
 		t.Fatalf("expected slot 0 to hold minecraft:stone, got %v", slotRes)
 	}
-	dropRes := callOK("player.drop_item", fmt.Sprintf(`{"name":"%s","all":false}`, botA))
-	if dropRes["dropped"] != true || int(dropRes["count"].(float64)) != 1 {
-		t.Fatalf("expected player.drop_item to drop 1 stone leaving 1, got %v", dropRes)
+	dropRes := callOK("container.click", fmt.Sprintf(`{"name":"%s","slot":36,"button":0,"clickType":"throw"}`, botA))
+	slotItem, ok := dropRes["slotItem"].(map[string]any)
+	if !ok || slotItem["item"] != "minecraft:stone" || int(slotItem["count"].(float64)) != 1 {
+		t.Fatalf("expected container.click throw to drop 1 stone leaving 1, got %v", dropRes)
 	}
 	// The walk course leaves botB far away, so bring it next to botA for the near-range checks.
 	callOK("server.command", fmt.Sprintf(`{"command":"execute at %s run tp %s ~1 ~ ~"}`, botA, botB))

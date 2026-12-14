@@ -138,7 +138,6 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 | `player.interact_block` | Uses the held item on a block face. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.use_item` | Uses the held item, optionally for a number of ticks. |
 | `player.select_slot` | Selects a hotbar slot. |
-| `player.drop_item` | Drops one item or the full held stack. |
 | `player.attack_entity` | Attacks an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.interact_entity` | Interacts with an entity. The tool rejects an entity out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. |
 | `player.break_block` | Mines a block through the vanilla destroy actions with the held item at the real destroy speed. The default mode returns `running`, and `player.wait_action` returns the result after the block breaks and the 5-tick destroy delay of the client. With `instant: true`, the block breaks at once in the same call. The tool rejects a block out of vanilla reach with `invalid_args`, unless `ignoreReach` is true. `face` and `maxTicks` apply only to the default mode. |
@@ -153,6 +152,8 @@ The server bridge registers these tools on every supported adapter. Run `saddle 
 To teleport or aim a simulated player, run the vanilla `tp` command with `server.command`, for example `execute in minecraft:the_nether run tp Bot1 10 64 10 90 0` or `tp Bot1 ~ ~ ~ facing 5 64 5`. Use `player.walk` for movement with physics.
 
 To read the NBT of a block entity or an entity, run the vanilla `data get` command with `server.command`, for example `data get block x y z Items[0]` or `data get entity <uuid> Health`.
+
+To drop an item from hotbar slot `n` (`0` to `8`) while the inventory menu is open, call `player.select_slot` with `slot: n` and `container.click` with `slot: 36+n` and `clickType: "throw"` (`button: 0` drops one item, and `button: 1` drops the whole stack).
 
 The client bridge is part of the same Saddle jar. When you enable Saddle in a Minecraft client, it registers the `client.*` tools for the camera, keybinds, screens, screenshots, and resource reloads. Use `--client` to call them.
 
