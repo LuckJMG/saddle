@@ -23,26 +23,32 @@ config:
 ---
 flowchart LR
   accTitle: Saddle workflow overview
-  accDescr: A coding agent sends commands through the Saddle CLI to a local Minecraft server with simulated players, world tools, and custom extensions, or to a Minecraft client through the Saddle client bridge for visual and screen tests.
+  accDescr: A coding agent sends commands through the Saddle CLI over a loopback connection to the Saddle bridge in a local Minecraft server or client. The server bridge drives simulated players and exposes game state and logs, and extensions add custom tools. The client bridge controls the camera, screens, and screenshots.
 
-  agent["Coding Agent"] --> cli["Saddle CLI"]
-  cli -- "Local connection" --> server["Local Minecraft Server"]
-  cli -- "Local connection" --> client["Local Minecraft Client"]
+  agent["Coding Agent"] --> cli["Saddle CLI"] --> bridge["Saddle Bridge<br>Loopback HTTP and JSON"]
 
-  subgraph server_cap ["Server testing"]
-    server --> players["Simulated Players"]
-    server --> logs["Game State and Logs"]
-    ext["Custom Mod Extensions"] --> server
+  subgraph server_side["Server testing"]
+    server["Local Minecraft Server"]
+    players["Simulated Players"]
+    logs["Game State and Logs"]
   end
 
-  subgraph client_cap ["Client testing"]
-    client --> visual["Camera, Screens, and Screenshots"]
+  subgraph client_side["Client testing"]
+    client["Local Minecraft Client"]
+    visual["Camera, Screens, and Screenshots"]
   end
+
+  bridge --> server
+  bridge --> client
+  ext["Saddle Extensions"] --> bridge
+  server --> players
+  server --> logs
+  client --> visual
 
   classDef focus fill:#dae8fc,stroke:#6c8ebf,color:#000
   classDef context fill:#f5f5f5,stroke:#666666,color:#000
   class cli,server,players,logs,client,visual focus
-  class agent,ext context
+  class agent,ext,bridge context
 ```
 
 Saddle helps you test both server logic and client behavior without changing how Minecraft works. Most tests run fast inside the server process through simulated players that mods treat as real players. When a test needs screens, keybinds, resource reloads, or screenshots, the same Saddle jar also drives a real Minecraft client through its client bridge, with the same CLI. For large modpacks, Saddle includes a subset command that builds a minimal test `mods/` folder with only the mods and dependencies needed for the current test.
