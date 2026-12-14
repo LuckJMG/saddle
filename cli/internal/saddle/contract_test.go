@@ -512,22 +512,36 @@ func TestAdapterContract(t *testing.T) {
 	}
 
 	// End exit: the simulated player answers the credits with a respawn, and later tools see the new player.
+	// A separate bot keeps a failed run from leaving botA in the End for the next run.
+	const botEnd = "ContractEnd"
 	t.Cleanup(func() {
 		runCLI("call", "server.command", "--args", `{"command":"execute in minecraft:the_end run fill 99 59 -1 105 62 1 minecraft:air"}`)
+		runCLI("call", "player.despawn", "--args", fmt.Sprintf(`{"name":"%s"}`, botEnd))
 	})
-	callOK("server.command", `{"command":"execute in minecraft:the_end run fill 99 59 -1 105 59 1 minecraft:obsidian"}`)
-	callOK("server.command", `{"command":"execute in minecraft:the_end run fill 99 60 -1 105 62 1 minecraft:air"}`)
-	callOK("server.command", `{"command":"execute in minecraft:the_end run setblock 102 60 0 minecraft:end_portal"}`)
-	callOK("player.move", fmt.Sprintf(`{"name":"%s","dimension":"minecraft:the_end","x":100.5,"y":60,"z":0.5}`, botA))
-	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":104.5,"y":60,"z":0.5}`, botA))
-	callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botA))
-	callOK("server.wait_ticks", `{"ticks":5}`)
-	afterEnd := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botA))
-	if afterEnd["dimension"] != "minecraft:overworld" || afterEnd["isAlive"] != true {
-		t.Fatalf("expected %s to return to the overworld after the End exit, got %v", botA, afterEnd)
+	callOK("player.spawn", fmt.Sprintf(`{"name":"%s","gameMode":"creative"}`, botEnd))
+	if endState := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botEnd)); endState["isAlive"] != true {
+		callOK("player.respawn", fmt.Sprintf(`{"name":"%s"}`, botEnd))
 	}
-	// The respawn point can be in the air, and the next run loads the saved position.
-	callOK("player.move", fmt.Sprintf(`{"name":"%s","x":%f,"y":%f,"z":%f}`, botA, bx, by, bz))
+	// The teleport loads the End chunk, and the commands below need it loaded.
+	callOK("player.move", fmt.Sprintf(`{"name":"%s","dimension":"minecraft:the_end","x":100.5,"y":60,"z":0.5}`, botEnd))
+	callOK("server.wait_ticks", `{"ticks":20}`)
+	for _, command := range []string{
+		"execute in minecraft:the_end run fill 99 59 -1 105 59 1 minecraft:obsidian",
+		"execute in minecraft:the_end run fill 99 60 -1 105 62 1 minecraft:air",
+		"execute in minecraft:the_end run setblock 102 60 0 minecraft:end_portal",
+	} {
+		if res := callOK("server.command", fmt.Sprintf(`{"command":"%s"}`, command)); res["success"] != true && !strings.Contains(fmt.Sprint(res["output"]), "Could not set") && !strings.Contains(fmt.Sprint(res["output"]), "No blocks were filled") {
+			t.Fatalf("End course command %q failed: %v", command, res)
+		}
+	}
+	callOK("player.move", fmt.Sprintf(`{"name":"%s","dimension":"minecraft:the_end","x":100.5,"y":60,"z":0.5}`, botEnd))
+	callOK("player.walk", fmt.Sprintf(`{"name":"%s","x":104.5,"y":60,"z":0.5}`, botEnd))
+	callOK("player.wait_action", fmt.Sprintf(`{"name":"%s"}`, botEnd))
+	callOK("server.wait_ticks", `{"ticks":5}`)
+	afterEnd := callOK("player.state", fmt.Sprintf(`{"name":"%s"}`, botEnd))
+	if afterEnd["dimension"] != "minecraft:overworld" || afterEnd["isAlive"] != true {
+		t.Fatalf("expected %s to return to the overworld after the End exit, got %v", botEnd, afterEnd)
+	}
 
 	// 11. Explicit despawn.
 	despA := callOK("player.despawn", fmt.Sprintf(`{"name":"%s"}`, botA))
