@@ -36,7 +36,7 @@ just release 1.0.0                        # release jars
 just publish-maven 1.0.0 /path/to/maven   # local Maven repository publish
 ```
 
-If you add, rename, or change a development command, update the `justfile`, the CI workflow, and the README contributing section together.
+The `justfile` is for manual work only. CI and release workflows call Go and Gradle directly, so that they do not depend on `just`. If you change a development command, update the `justfile`, the workflows, and the README contributing section together.
 
 ## Traps
 
