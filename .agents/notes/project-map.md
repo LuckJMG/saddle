@@ -29,6 +29,7 @@ Agent -> Saddle Go CLI [implemented] -> HTTP+JSON on `127.0.0.1` with per-sessio
 
 ## Build and Deployment
 - `cli/` uses Go standard library only (`cli/go.mod`). Verified commands: `cd cli && go test ./...` (3 test functions passing) and `cd cli && go build ./cmd/saddle`.
+- The root `justfile` wraps the common commands (`just check`, `just build <adapter>`, `just server <adapter>`, `just contract <adapter>`, `just release <version>`).
 - `mod/` uses Gradle 9.1.0 Wrapper (`mod/gradlew`) with Foojay toolchain resolver targeting Java 21.
 - Verified commands: `cd mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.21.1:build :fabric:1.20.1:build :forge:1.20.1:build` and `cd cli && go test ./...`.
 

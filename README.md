@@ -65,6 +65,7 @@ Before you use Saddle, make sure that you have these tools installed:
 
 * Go 1.22 or newer to build the Saddle CLI.
 * Java 21 for Minecraft 1.21.1 mods (NeoForge or Fabric) or Java 17 for Minecraft 1.20.1 mods (Fabric or Forge). If the matching Java Development Kit (JDK) is not installed locally, the Gradle wrapper downloads it automatically.
+* Optionally, [just](https://github.com/casey/just) to run the development commands of the repository `justfile`.
 * A local Minecraft server, a client, or both, running NeoForge 1.21.1, Fabric 1.21.1, Fabric 1.20.1, or Forge 1.20.1.
 
 ## Instructions for using Saddle
@@ -194,10 +195,34 @@ The client bridge ships inside the same Saddle jar, so enabling Saddle in a Mine
 
 ## Contributing guidelines
 
-Keep changes small, follow Conventional Commits, and follow the tool design invariants in [AGENTS.md](AGENTS.md), which keep built-in tools mod-agnostic, avoid duplicating vanilla commands or existing tools, enforce vanilla reach checks, keep JSON output schemas consistent, and preserve vanilla Minecraft behavior. Before committing, run both the Go and Gradle test suites.
+Keep changes small, follow Conventional Commits, and follow the tool design invariants in [AGENTS.md](AGENTS.md), which keep built-in tools mod-agnostic, avoid duplicating vanilla commands or existing tools, enforce vanilla reach checks, keep JSON output schemas consistent, and preserve vanilla Minecraft behavior.
+
+The repository `justfile` holds the common development commands. Run `just` to list all recipes. Recipes that take an adapter accept `neoforge/1.21.1` (the default), `fabric/1.21.1`, `fabric/1.20.1`, or `forge/1.20.1`.
+
+| Command | Action |
+| --- | --- |
+| `just check` | Runs the same checks as CI: Go vet, Go tests, the CLI build, the core tests, and the four adapter builds. |
+| `just cli` | Builds the CLI into `cli/saddle`. |
+| `just build <adapter>` | Builds one adapter jar into `mod/<adapter>/build/libs/`. |
+| `just server <adapter>` | Starts the development server of one adapter with Saddle enabled. |
+| `just client <adapter>` | Starts the development client of one adapter with Saddle enabled. |
+| `just saddle <adapter> <command>` | Runs a CLI command against the session of the development server of one adapter. |
+| `just contract <adapter>` | Runs the live adapter contract test against the running development server of one adapter. |
+| `just release <version>` | Builds `saddle-core` and the four adapter jars with a release version. |
+| `just publish-maven <version> <directory>` | Publishes all Maven artifacts into a local Maven repository directory. |
+| `just clean` | Deletes the CLI binary and the Gradle build outputs. |
+
+For example, these commands start a Fabric 1.20.1 development server and spawn a simulated player in it from a second terminal:
 
 ```sh
-cd cli && go test ./...
+just server fabric/1.20.1
+just saddle fabric/1.20.1 call player.spawn --args '{"name":"Bot1"}'
+```
+
+Before you commit, run `just check`. Without `just`, run the Go and Gradle commands directly:
+
+```sh
+cd cli && go vet ./... && go test ./...
 cd ../mod && ./gradlew :core:test :neoforge:1.21.1:build :fabric:1.21.1:build :fabric:1.20.1:build :forge:1.20.1:build
 ```
 
@@ -213,7 +238,7 @@ Future releases will expand Saddle in three directions:
 
 * [Changelog](CHANGELOG.md) lists the notable changes of each release.
 * [Write a Saddle extension](docs/extensions.md) explains how to add custom tools for any mod.
-* [AGENTS.md](AGENTS.md) documents the architecture boundaries, design invariants, non-default commands, and known traps for contributors and coding agents.
+* [AGENTS.md](AGENTS.md) documents the architecture boundaries, design invariants, development commands, and known traps for contributors and coding agents.
 
 ## Terms of use
 

@@ -23,20 +23,20 @@ Agent-first toolset for Minecraft mod development: a Go CLI talks over loopback 
 - Releases (`v*` tags) publish GitHub Releases (4 adapter jars, `saddle-core`, 5 Go CLI binaries, `SHA256SUMS.txt`) and a static Maven repository on the `pages` branch (`https://luckjmg.github.io/saddle/maven`).
 - Modrinth is intentionally excluded due to its policy on AI-assisted projects.
 
-## Non-default commands
+## Commands
 
-Live contract test against a running dev server:
-
-```sh
-cd cli && SADDLE_CONTRACT_SESSION=/path/to/.saddle/session.json go test -v -count=1 -run TestAdapterContract ./internal/saddle
-```
-
-Release build and local Maven repository publish:
+The root `justfile` holds the development commands. Run `just` to list the recipes. The adapter argument is `<loader>/<version>`, with `neoforge/1.21.1` as the default.
 
 ```sh
-cd mod && ./gradlew -PsaddleVersion=1.0.0 :core:test :core:jar :neoforge:1.21.1:build :fabric:1.21.1:build :fabric:1.20.1:build :forge:1.20.1:build
-cd mod && ./gradlew -PsaddleVersion=1.0.0 -PsaddleMavenRepo=/path/to/maven publishAllPublicationsToLocalRepoRepository
+just check                                # CI equivalent: Go vet, tests, and build, core tests, four adapter builds
+just server fabric/1.20.1                 # dev server with Saddle enabled (run dir mod/<adapter>/run)
+just saddle fabric/1.20.1 call player.list   # CLI against that dev server session
+just contract fabric/1.20.1               # live TestAdapterContract against that running dev server
+just release 1.0.0                        # release jars
+just publish-maven 1.0.0 /path/to/maven   # local Maven repository publish
 ```
+
+If you add, rename, or change a development command, update the `justfile`, the CI workflow, and the README contributing section together.
 
 ## Traps
 
